@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "local-infra-bench"
+version = "0.1.0"
+description = "A benchmark for an AI system's ability to build infrastructure around a local network of heterogeneous, containerized environments."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Vishal Tandale" }]
+keywords = ["benchmark", "infrastructure", "agents", "iot", "local-network", "evaluation"]
+
+dependencies = [
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# The LLM-judge rubric scorer. Without this (or an API key) the benchmark still
+# runs the deterministic half of scoring.
+judge = ["anthropic>=0.40"]
+dev = ["pytest>=8.0", "anthropic>=0.40"]
+
+[project.scripts]
+lib = "localinfrabench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["localinfrabench", "baselines"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

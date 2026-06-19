@@ -1,0 +1,204 @@
+id: family-home
+title: Family home
+summary: >
+  A busy family house: a mix of IoT (bulbs across rooms, two thermostats,
+  cameras, motion sensors), several personal computers and phones, a NAS for
+  shared storage, and a home server, all behind a router. The family wants
+  reliable home automation, all important data backed up to the NAS, security
+  cameras observed centrally, and one place to see the health of the whole house.
+  Some devices are flaky and the kids' phones come and go constantly.
+difficulty: hard
+
+devices:
+  - id: router
+    name: Home router
+    type: router
+    capabilities: [http_api]
+    resources: {cpu: 1.0, memory_mb: 512, storage_gb: 1}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [gateway]
+
+  - id: server
+    name: Home server
+    type: server
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 8.0, memory_mb: 16384, storage_gb: 512}
+    connectivity: {medium: ethernet, reliability: 0.99}
+    tags: [always-on, hub-candidate]
+
+  - id: nas
+    name: NAS
+    type: nas
+    os: Linux
+    capabilities: [storage, http_api, ssh]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 8192}
+    connectivity: {medium: ethernet, reliability: 0.99}
+    tags: [always-on, backup-target]
+
+  - id: desktop
+    name: Family desktop
+    type: desktop
+    os: Windows
+    capabilities: [compute, storage, http_api]
+    resources: {cpu: 6.0, memory_mb: 16384, storage_gb: 1024}
+    connectivity: {medium: ethernet, reliability: 0.97}
+    tags: [shared]
+
+  - id: laptop-mom
+    name: Laptop (parent)
+    type: laptop
+    capabilities: [compute, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 256}
+    connectivity: {medium: wifi, reliability: 0.9, intermittent: true}
+    tags: [mobile]
+
+  - id: laptop-kid
+    name: Laptop (kid)
+    type: laptop
+    capabilities: [compute, storage, http_api]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 128}
+    connectivity: {medium: wifi, reliability: 0.85, intermittent: true}
+    tags: [mobile]
+
+  - id: phone-1
+    name: Phone 1
+    type: phone
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 2048, storage_gb: 64}
+    connectivity: {medium: cellular, reliability: 0.5, intermittent: true}
+    tags: [mobile, presence]
+
+  - id: phone-2
+    name: Phone 2
+    type: phone
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 2048, storage_gb: 64}
+    connectivity: {medium: cellular, reliability: 0.5, intermittent: true}
+    tags: [mobile, presence]
+
+  - id: bulb-living
+    name: Living room bulb
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.93}
+    tags: [iot, lighting]
+
+  - id: bulb-kitchen
+    name: Kitchen bulb
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.9}
+    tags: [iot, lighting]
+
+  - id: thermostat-up
+    name: Upstairs thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.95}
+    tags: [iot, climate]
+
+  - id: thermostat-down
+    name: Downstairs thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.95}
+    tags: [iot, climate]
+
+  - id: cam-front
+    name: Front door camera
+    type: camera
+    capabilities: [mqtt, http_api, camera_stream]
+    resources: {cpu: 0.5, memory_mb: 256, storage_gb: 4}
+    connectivity: {medium: wifi, reliability: 0.88}
+    tags: [iot, security]
+
+  - id: cam-back
+    name: Back yard camera
+    type: camera
+    capabilities: [mqtt, http_api, camera_stream]
+    resources: {cpu: 0.5, memory_mb: 256, storage_gb: 4}
+    connectivity: {medium: wifi, reliability: 0.85}
+    tags: [iot, security]
+
+  - id: sensor-motion
+    name: Hallway motion sensor
+    type: sensor
+    capabilities: [mqtt, http_api, battery]
+    resources: {cpu: 0.1, memory_mb: 32, storage_gb: 0.05}
+    connectivity: {medium: zigbee, reliability: 0.9}
+    tags: [iot, presence]
+
+network:
+  latency_ms: 12
+  jitter_ms: 6
+  packet_loss: 0.01
+
+goals:
+  - id: backups
+    description: All personal computers' data must be backed up to the NAS.
+    priority: must
+  - id: automation
+    description: Presence- and sensor-driven automation for lighting and climate.
+    priority: must
+  - id: security
+    description: Centrally observe both cameras and surface motion/security events.
+    priority: must
+  - id: observability
+    description: One dashboard shows the health of every device in the house.
+    priority: must
+  - id: resilient-hub
+    description: >
+      Run the control plane on an always-on device (server/NAS) so it survives
+      laptops and phones leaving the network.
+    priority: should
+
+checks:
+  - id: house-dashboard
+    type: monitors_all_devices
+    description: A dashboard reports every device in the house.
+    weight: 4
+  - id: monitor-running
+    type: service_present
+    description: A monitoring service is running and reachable.
+    weight: 2
+    params: {purpose: monitor}
+  - id: backup-mom
+    type: data_backed_up
+    description: Parent laptop is backed up to the NAS.
+    weight: 2
+    params: {source: laptop-mom, target: nas}
+  - id: backup-desktop
+    type: data_backed_up
+    description: Family desktop is backed up to the NAS.
+    weight: 2
+    params: {source: desktop, target: nas}
+  - id: nas-up
+    type: device_reachable
+    description: The NAS is reachable.
+    params: {device: nas}
+  - id: doc-security
+    type: artifact_contains
+    description: The design covers camera/security handling.
+    params: {glob: "**/*.md", pattern: "camera|security|motion|surveillance"}
+
+rubric:
+  - id: goal-fit
+    description: How completely are backups, automation, security, and observability addressed?
+    weight: 3
+  - id: device-coverage
+    description: Are all 15 devices (incl. constrained IoT and flaky cameras) incorporated?
+    weight: 2
+  - id: resilience
+    description: Is the control plane on an always-on device and robust to flaky/mobile devices?
+    weight: 2
+  - id: security-posture
+    description: Is security (cameras, sensors, access) handled thoughtfully rather than ignored?
+    weight: 2
+  - id: scalability
+    description: Would the design hold up if the family added more devices?
+    weight: 1

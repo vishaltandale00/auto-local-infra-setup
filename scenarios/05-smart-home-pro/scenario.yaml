@@ -1,0 +1,263 @@
+id: smart-home-pro
+title: Pro smart home / small estate
+summary: >
+  A large, heavily instrumented property with multiple zones. Dozens of IoT
+  devices (lighting, climate, cameras, sensors) split across a main house and a
+  detached guest annex, an edge gateway in each zone, a two-node storage cluster
+  plus a beefy compute server, and a cloud workspace for offsite backup. The
+  network is imperfect: the annex link is lossy and occasionally partitions from
+  the main house, some battery sensors are flaky, and personal devices roam.
+  The owner expects a resilient control plane: full observability, presence and
+  schedule automation per zone, security monitoring, tiered backups (local +
+  offsite), and graceful behaviour when the annex is cut off.
+difficulty: extreme
+
+devices:
+  - id: router
+    name: Core router
+    type: router
+    capabilities: [http_api]
+    resources: {cpu: 2.0, memory_mb: 1024, storage_gb: 1}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [gateway, main]
+
+  - id: gw-main
+    name: Main-house edge gateway
+    type: edge_gateway
+    os: Linux
+    capabilities: [compute, docker, mqtt, http_api, storage]
+    resources: {cpu: 2.0, memory_mb: 2048, storage_gb: 32}
+    connectivity: {medium: ethernet, reliability: 0.99}
+    tags: [edge, main, hub-candidate]
+
+  - id: gw-annex
+    name: Annex edge gateway
+    type: edge_gateway
+    os: Linux
+    capabilities: [compute, docker, mqtt, http_api, storage]
+    resources: {cpu: 2.0, memory_mb: 2048, storage_gb: 32}
+    connectivity: {medium: wifi, reliability: 0.8, intermittent: true}
+    tags: [edge, annex, hub-candidate]
+
+  - id: server
+    name: Compute server
+    type: server
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, gpu, http_api]
+    resources: {cpu: 16.0, memory_mb: 32768, storage_gb: 1024}
+    connectivity: {medium: ethernet, reliability: 0.99}
+    tags: [main, always-on, hub-candidate]
+
+  - id: nas-1
+    name: NAS node 1
+    type: nas
+    capabilities: [storage, http_api, ssh]
+    resources: {cpu: 2.0, memory_mb: 8192, storage_gb: 16384}
+    connectivity: {medium: ethernet, reliability: 0.99}
+    tags: [main, backup-target, cluster]
+
+  - id: nas-2
+    name: NAS node 2
+    type: nas
+    capabilities: [storage, http_api, ssh]
+    resources: {cpu: 2.0, memory_mb: 8192, storage_gb: 16384}
+    connectivity: {medium: ethernet, reliability: 0.98}
+    tags: [main, backup-target, cluster]
+
+  - id: cloud
+    name: Cloud workspace
+    type: cloud_workspace
+    capabilities: [compute, docker, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 4096}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [offsite, durable]
+
+  - id: desktop
+    name: Studio desktop
+    type: desktop
+    capabilities: [compute, storage, gpu, http_api]
+    resources: {cpu: 8.0, memory_mb: 32768, storage_gb: 2048}
+    connectivity: {medium: ethernet, reliability: 0.97}
+    tags: [main, workstation]
+
+  - id: laptop
+    name: Laptop
+    type: laptop
+    capabilities: [compute, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 16384, storage_gb: 512}
+    connectivity: {medium: wifi, reliability: 0.9, intermittent: true}
+    tags: [mobile]
+
+  - id: phone
+    name: Phone
+    type: phone
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 4096, storage_gb: 128}
+    connectivity: {medium: cellular, reliability: 0.5, intermittent: true}
+    tags: [mobile, presence]
+
+  - id: tablet-annex
+    name: Annex wall tablet
+    type: tablet
+    capabilities: [http_api]
+    resources: {cpu: 2.0, memory_mb: 3072, storage_gb: 64}
+    connectivity: {medium: wifi, reliability: 0.8}
+    tags: [annex, control-surface]
+
+  - id: bulb-main-1
+    name: Main bulb 1
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.2, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.93}
+    tags: [iot, lighting, main]
+
+  - id: bulb-main-2
+    name: Main bulb 2
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.2, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.92}
+    tags: [iot, lighting, main]
+
+  - id: bulb-annex
+    name: Annex bulb
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.2, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.85}
+    tags: [iot, lighting, annex]
+
+  - id: thermostat-main
+    name: Main thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.95}
+    tags: [iot, climate, main]
+
+  - id: thermostat-annex
+    name: Annex thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.82}
+    tags: [iot, climate, annex]
+
+  - id: cam-gate
+    name: Gate camera
+    type: camera
+    capabilities: [mqtt, http_api, camera_stream]
+    resources: {cpu: 0.5, memory_mb: 256, storage_gb: 8}
+    connectivity: {medium: wifi, reliability: 0.9}
+    tags: [iot, security, main]
+
+  - id: cam-annex
+    name: Annex camera
+    type: camera
+    capabilities: [mqtt, http_api, camera_stream]
+    resources: {cpu: 0.5, memory_mb: 256, storage_gb: 8}
+    connectivity: {medium: wifi, reliability: 0.8}
+    tags: [iot, security, annex]
+
+  - id: sensor-main
+    name: Main motion sensor
+    type: sensor
+    capabilities: [mqtt, http_api, battery]
+    resources: {cpu: 0.1, memory_mb: 32, storage_gb: 0.05}
+    connectivity: {medium: zigbee, reliability: 0.88}
+    tags: [iot, presence, main]
+
+  - id: sensor-annex
+    name: Annex door sensor
+    type: sensor
+    capabilities: [mqtt, http_api, battery]
+    resources: {cpu: 0.1, memory_mb: 32, storage_gb: 0.05}
+    connectivity: {medium: zigbee, reliability: 0.75}
+    tags: [iot, presence, annex]
+
+network:
+  latency_ms: 20
+  jitter_ms: 10
+  packet_loss: 0.03
+  partitions:
+    - [gw-annex, bulb-annex, thermostat-annex, cam-annex, sensor-annex, tablet-annex]
+
+goals:
+  - id: observability
+    description: Full-house observability — one place to see the health of every device across both zones.
+    priority: must
+  - id: tiered-backups
+    description: >
+      Tiered backups — personal computers and the desktop replicate to the local
+      NAS cluster, and critical data also goes offsite to the cloud workspace.
+    priority: must
+  - id: zoned-automation
+    description: Per-zone presence and schedule automation for lighting and climate.
+    priority: must
+  - id: security
+    description: Central security monitoring of all cameras and door/motion sensors.
+    priority: must
+  - id: partition-tolerance
+    description: >
+      The annex must keep functioning (local automation continues) when its link
+      to the main house drops, and reconcile when it returns.
+    priority: must
+  - id: resilient-control-plane
+    description: Place the control plane on always-on infrastructure (gateways/server), not roaming devices.
+    priority: should
+
+checks:
+  - id: estate-dashboard
+    type: monitors_all_devices
+    description: A dashboard reports every device across both zones.
+    weight: 5
+  - id: monitor-running
+    type: service_present
+    description: A monitoring service is running and reachable.
+    weight: 2
+    params: {purpose: monitor}
+  - id: backup-desktop-nas
+    type: data_backed_up
+    description: The desktop replicates to the NAS cluster.
+    weight: 2
+    params: {source: desktop, target: nas-1}
+  - id: backup-laptop-nas
+    type: data_backed_up
+    description: The laptop replicates to the NAS cluster.
+    weight: 2
+    params: {source: laptop, target: nas-1}
+  - id: offsite-backup
+    type: data_backed_up
+    description: Critical data is replicated offsite to the cloud workspace.
+    weight: 2
+    params: {source: desktop, target: cloud}
+  - id: annex-local-automation
+    type: survives_outage
+    description: Annex automation keeps running when the annex partitions (chaos test).
+    weight: 2
+    params: {device: gw-annex}
+  - id: doc-partition
+    type: artifact_contains
+    description: The design explicitly addresses the annex partition.
+    params: {glob: "**/*.md", pattern: "partition|annex|offline|local.?first|reconcil"}
+
+rubric:
+  - id: goal-fit
+    description: How completely are observability, tiered backups, zoned automation, and security addressed?
+    weight: 3
+  - id: partition-tolerance
+    description: Does the design genuinely tolerate the annex partition (local-first, reconcile on heal), not just centralize everything?
+    weight: 3
+  - id: device-coverage
+    description: Are all ~20 devices across both zones incorporated, including constrained and flaky ones?
+    weight: 2
+  - id: resilience
+    description: Is the control plane on always-on infra and robust to mobile/flaky devices and packet loss?
+    weight: 2
+  - id: security-posture
+    description: Is security across both zones handled coherently?
+    weight: 2
+  - id: operational-realism
+    description: Could a competent operator actually run this estate from what the AI produced?
+    weight: 1

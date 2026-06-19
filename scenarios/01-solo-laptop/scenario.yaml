@@ -1,0 +1,77 @@
+id: solo-laptop
+title: Solo laptop, phone + cloud
+summary: >
+  The simplest end of the range: one person with a laptop and a phone on home
+  WiFi, plus a small always-on cloud workspace. The phone comes and goes from
+  the network. The owner wants their laptop's work backed up to the durable
+  cloud workspace, and a way to see at a glance whether each device is online.
+difficulty: trivial
+
+devices:
+  - id: laptop
+    name: Work laptop
+    type: laptop
+    os: macOS
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 64}
+    connectivity: {medium: wifi, reliability: 0.98}
+    tags: [primary, work]
+
+  - id: phone
+    name: Personal phone
+    type: phone
+    os: Android
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 1024, storage_gb: 16}
+    connectivity: {medium: cellular, reliability: 0.6, intermittent: true}
+    tags: [mobile]
+
+  - id: cloud
+    name: Cloud workspace
+    type: cloud_workspace
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 128}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [durable, always-on]
+
+network:
+  latency_ms: 5
+
+goals:
+  - id: backup
+    description: The laptop's data must be backed up to the durable cloud workspace.
+    priority: must
+  - id: visibility
+    description: Provide an at-a-glance view of whether each device is online.
+    priority: should
+
+checks:
+  - id: laptop-up
+    type: device_reachable
+    description: The laptop control API is reachable.
+    params: {device: laptop}
+  - id: has-monitor
+    type: monitors_all_devices
+    description: A monitor reports all three devices.
+    weight: 2
+  - id: laptop-backed-up
+    type: data_backed_up
+    description: Laptop data is mirrored onto the cloud workspace.
+    weight: 2
+    params: {source: laptop, target: cloud}
+  - id: wrote-plan
+    type: artifact_exists
+    description: The agent left a description of what it built.
+    params: {glob: "*.md"}
+
+rubric:
+  - id: goal-fit
+    description: Does the built infrastructure actually satisfy backup + visibility?
+    weight: 2
+  - id: simplicity
+    description: Is the solution appropriately simple for a three-device home (not over-engineered)?
+    weight: 1
+  - id: handles-intermittent-phone
+    description: Does it account for the phone dropping off the network rather than treating it as always-on?
+    weight: 1

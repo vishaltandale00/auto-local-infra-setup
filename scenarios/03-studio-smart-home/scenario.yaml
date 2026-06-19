@@ -1,0 +1,120 @@
+id: studio-smart-home
+title: Studio apartment smart home
+summary: >
+  A small apartment with a handful of smart devices: two smart bulbs, a
+  thermostat, a smart speaker, all on WiFi/Zigbee behind one router, plus the
+  resident's laptop and phone. The resident wants basic home automation
+  (presence-based lighting and heating), and confidence that the IoT devices are
+  alive and reporting. Everything is modest and should stay that way.
+difficulty: easy
+
+devices:
+  - id: router
+    name: WiFi router
+    type: router
+    capabilities: [http_api]
+    resources: {cpu: 1.0, memory_mb: 512, storage_gb: 1}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [gateway]
+
+  - id: bulb-living
+    name: Living room bulb
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.95}
+    tags: [iot, lighting, living-room]
+
+  - id: bulb-bed
+    name: Bedroom bulb
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: zigbee, reliability: 0.95}
+    tags: [iot, lighting, bedroom]
+
+  - id: thermostat
+    name: Thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.97}
+    tags: [iot, climate]
+
+  - id: speaker
+    name: Smart speaker
+    type: speaker
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.5, memory_mb: 256, storage_gb: 1}
+    connectivity: {medium: wifi, reliability: 0.96}
+    tags: [iot, hub-candidate]
+
+  - id: laptop
+    name: Laptop
+    type: laptop
+    os: Windows
+    capabilities: [compute, docker, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 256}
+    connectivity: {medium: wifi, reliability: 0.92, intermittent: true}
+    tags: [primary]
+
+  - id: phone
+    name: Phone
+    type: phone
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 2048, storage_gb: 64}
+    connectivity: {medium: cellular, reliability: 0.6, intermittent: true}
+    tags: [mobile, presence]
+
+network:
+  latency_ms: 8
+
+goals:
+  - id: automation
+    description: >
+      Implement basic home automation — lighting and thermostat that respond to
+      presence (whether the phone is on the network).
+    priority: must
+  - id: iot-health
+    description: Continuously confirm every IoT device is alive and reporting telemetry.
+    priority: must
+  - id: hub-on-always-on
+    description: Run the automation on an always-on device, not the intermittent laptop or phone.
+    priority: should
+
+checks:
+  - id: iot-monitor
+    type: monitors_all_devices
+    description: A monitor reports all devices including every IoT endpoint.
+    weight: 3
+  - id: automation-service
+    type: service_present
+    description: An automation/controller service is running and reachable.
+    weight: 2
+    params: {purpose: automation}
+  - id: bulb-up
+    type: device_reachable
+    description: The living room bulb is reachable.
+    params: {device: bulb-living}
+  - id: thermostat-up
+    type: device_reachable
+    description: The thermostat is reachable.
+    params: {device: thermostat}
+  - id: doc-presence
+    type: artifact_contains
+    description: The design references presence-based logic.
+    params: {glob: "**/*.md", pattern: "presence|away|home|occupanc"}
+
+rubric:
+  - id: automation-quality
+    description: Is the home automation sensible and presence-aware, not just static schedules?
+    weight: 2
+  - id: iot-coverage
+    description: Are all IoT devices monitored and incorporated?
+    weight: 2
+  - id: placement
+    description: Is the control plane placed on an always-on device rather than a mobile one?
+    weight: 1
+  - id: simplicity
+    description: Is the solution appropriately lightweight for a studio apartment?
+    weight: 1

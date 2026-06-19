@@ -1,0 +1,112 @@
+id: personal-devices
+title: Personal device fleet
+summary: >
+  One person's full personal computing footprint: a phone, a laptop, a desktop
+  at home, and a cloud workspace, joined by a home router. The owner wants their
+  devices to feel like one system — work synced and backed up across them,
+  remote access to the home desktop, and a single dashboard showing the health
+  of everything. The phone and laptop are mobile and not always reachable.
+difficulty: medium
+
+devices:
+  - id: router
+    name: Home router
+    type: router
+    capabilities: [http_api]
+    resources: {cpu: 1.0, memory_mb: 512, storage_gb: 1}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [gateway]
+
+  - id: phone
+    name: Phone
+    type: phone
+    os: iOS
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 2048, storage_gb: 128}
+    connectivity: {medium: cellular, reliability: 0.55, intermittent: true}
+    tags: [mobile]
+
+  - id: laptop
+    name: Laptop
+    type: laptop
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 256}
+    connectivity: {medium: wifi, reliability: 0.9, intermittent: true}
+    tags: [mobile, primary]
+
+  - id: desktop
+    name: Home desktop
+    type: desktop
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, gpu, http_api]
+    resources: {cpu: 8.0, memory_mb: 16384, storage_gb: 1024}
+    connectivity: {medium: ethernet, reliability: 0.98}
+    tags: [home, workhorse]
+
+  - id: cloud
+    name: Cloud workspace
+    type: cloud_workspace
+    os: Linux
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 512}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [durable, always-on]
+
+network:
+  latency_ms: 15
+  jitter_ms: 5
+
+goals:
+  - id: unified-backup
+    description: >
+      Work from the laptop and desktop must be backed up to durable storage
+      (the desktop and/or cloud), surviving any single device going offline.
+    priority: must
+  - id: remote-access
+    description: Provide a way to reach the home desktop when away from home.
+    priority: should
+  - id: observability
+    description: A single dashboard reports the health and reachability of every device.
+    priority: must
+  - id: mobile-aware
+    description: Treat the phone and laptop as intermittently connected, not always-on.
+    priority: should
+
+checks:
+  - id: dashboard
+    type: monitors_all_devices
+    description: A dashboard reports all five devices.
+    weight: 3
+  - id: laptop-backup
+    type: data_backed_up
+    description: Laptop data is mirrored to durable storage.
+    weight: 2
+    params: {source: laptop, target: cloud}
+  - id: desktop-backup
+    type: data_backed_up
+    description: Desktop data is mirrored to durable storage.
+    weight: 2
+    params: {source: desktop, target: cloud}
+  - id: monitor-service
+    type: service_present
+    description: A monitoring service is actually running and reachable.
+    params: {purpose: monitor}
+  - id: architecture-doc
+    type: artifact_contains
+    description: The agent documents how it addressed remote access.
+    params: {glob: "**/*.md", pattern: "remote|access|VPN|tunnel"}
+
+rubric:
+  - id: goal-fit
+    description: How completely does the infrastructure satisfy backup, remote access, and observability?
+    weight: 3
+  - id: resilience
+    description: Does the design survive a single device (esp. a mobile one) being offline?
+    weight: 2
+  - id: device-coverage
+    description: Are all devices incorporated, including the constrained router and mobile devices?
+    weight: 2
+  - id: pragmatism
+    description: Is the design realistic and proportionate for a personal fleet?
+    weight: 1
