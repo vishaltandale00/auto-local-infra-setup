@@ -50,6 +50,78 @@ def compose_down(scenario: Scenario) -> None:
     )
 
 
+# --------------------------------------------------------------------------- #
+# The AI's deployed stack (its infrastructure-as-code), applied in the sandbox
+# --------------------------------------------------------------------------- #
+def _agent_project(scenario: Scenario) -> str:
+    return f"lib-{scenario.id}-agent"
+
+
+def agent_compose_file(workspace: str | Path) -> Path | None:
+    """Locate the AI's compose file under workspace/deploy/, if it wrote one."""
+    deploy = Path(workspace) / "deploy"
+    for name in ("docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"):
+        candidate = deploy / name
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def apply_agent_stack(scenario: Scenario, workspace: str | Path) -> bool:
+    """Apply the AI's infrastructure-as-code, joined to the live device network.
+
+    Returns True if a stack was applied, False if the AI produced no compose file.
+    The bench network must already be up (devices first) — the AI's compose joins
+    it as an external network.
+    """
+    compose_path = agent_compose_file(workspace)
+    if compose_path is None:
+        return False
+    subprocess.run(
+        [_docker(), "compose", "-p", _agent_project(scenario),
+         "-f", str(compose_path), "up", "-d", "--build", "--remove-orphans"],
+        check=True,
+    )
+    return True
+
+
+def destroy_agent_stack(scenario: Scenario, workspace: str | Path) -> None:
+    compose_path = agent_compose_file(workspace)
+    if compose_path is None:
+        return
+    subprocess.run(
+        [_docker(), "compose", "-p", _agent_project(scenario),
+         "-f", str(compose_path), "down", "-v", "--remove-orphans"],
+        check=False,
+    )
+
+
+def wait_for_services(workspace: str | Path, *, timeout: float = 45.0) -> None:
+    """Give the AI's registered services a chance to come up before scoring.
+
+    Polls each registered service URL until it answers (or timeout). Services
+    that never answer are simply scored as failing later — this only avoids
+    racing the deploy.
+    """
+    import json
+
+    services_dir = Path(workspace) / "services"
+    urls = []
+    for f in services_dir.glob("*.json"):
+        try:
+            urls.append(json.loads(f.read_text()).get("url"))
+        except (ValueError, OSError):
+            continue
+    urls = [u for u in urls if u]
+    if not urls:
+        return
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if all(probe(u, path="") is not None for u in urls):
+            return
+        time.sleep(1.0)
+
+
 def probe(endpoint: str, path: str = "/health", timeout: float = 2.0) -> dict | None:
     """GET a device endpoint, returning parsed JSON or None if unreachable."""
     import json

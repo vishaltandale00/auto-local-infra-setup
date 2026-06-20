@@ -181,6 +181,11 @@ checks:
     type: device_reachable
     description: The NAS is reachable.
     params: {device: nas}
+  - id: automation-running
+    type: service_present
+    description: A presence/sensor-driven automation controller is deployed and reachable.
+    weight: 2
+    params: {purpose: automation}
   - id: doc-security
     type: artifact_contains
     description: The design covers camera/security handling.

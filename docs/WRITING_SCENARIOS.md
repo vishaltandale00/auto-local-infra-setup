@@ -53,12 +53,18 @@ against the live network or workspace:
 - **coverage**: `monitors_all_devices` (heavy weight — it forces the AI to
   discover and track everything).
 - **backups**: `data_backed_up` with concrete `source`/`target` device ids.
-- **a real service exists**: `service_present` with a `purpose` keyword.
+- **a real, deployed service exists**: `service_present` with a `purpose` keyword
+  (`automation`, `security`, …). This is the strongest deterministic signal — it
+  only passes if the AI's deployed code actually stands up a reachable service, so
+  it's what discriminates a real solution from a half one. Prefer these on the
+  harder scenarios.
 - **reachability sanity**: `device_reachable` on a key always-on device.
-- **design intent**: `artifact_contains` with a regex over the AI's notes (use
-  for things you can't probe, like "the design addresses the partition").
+- **design intent (weak)**: `artifact_contains` with a regex over the AI's notes.
+  Use sparingly and at low weight — an agent can pass these just by echoing the
+  brief, so they're "did it acknowledge X?" hints, not proof. Don't rely on them
+  for discrimination; use a `service_present` or behavioural check instead.
 
-Don't over-check. 5–8 well-chosen checks per scenario is plenty; let the rubric
+Don't over-check. 5–9 well-chosen checks per scenario is plenty; let the rubric
 carry nuance.
 
 ## 6. Write a rubric for the judgment calls
@@ -88,13 +94,20 @@ checks are mis-calibrated — tighten them.
 
 ## Calibration sanity check
 
-On the bundled scenarios, the reference agents land roughly:
+On the bundled scenarios, the reference agents land (automated-only, no rubric):
 
-| agent | trivial | easy/medium | hard/extreme |
+| scenario | difficulty | `noop` | `scripted_monitor` |
 | --- | --- | --- | --- |
-| `noop` | low | low | low |
-| `scripted_monitor` | ~1.0 | ~0.7–0.8 | partial |
+| solo-laptop | trivial | 0.33 | 1.00 |
+| personal-devices | medium | low | 1.00 |
+| studio-smart-home | easy | low | 0.75 |
+| family-home | hard | low | 0.86 |
+| smart-home-pro | extreme | low | 0.78 |
 
-A new scenario should preserve that gradient: noop near the floor, the scripted
-baseline good-but-not-perfect as difficulty rises, with headroom for a real AI to
-do better on the open-ended and rubric-graded parts.
+`noop` produces no deployable code (`deployed: no`) and sits near the floor
+everywhere. The scripted baseline aces the simple monitor/backup scenarios and
+drops on the ones that need an automation controller, a security service, or
+partition-tolerance — work it doesn't build. A new scenario should preserve that
+shape: `noop` near the floor, the scripted baseline good-but-not-perfect as
+difficulty rises (via `service_present` checks for the harder capabilities), and
+headroom for a real AI on the open-ended and rubric-graded parts.

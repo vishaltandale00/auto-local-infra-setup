@@ -24,6 +24,9 @@ class ScenarioResult:
     automated: AutomatedScore
     rubric: RubricScore
     workspace: str = ""
+    deployed: bool | None = None       # did the AI produce a deployable stack the harness applied?
+    reproducible: bool | None = None   # did re-applying the AI's code restore the state?
+    reproduced_score: float | None = None
 
     @property
     def score(self) -> float:
@@ -44,6 +47,11 @@ class ScenarioResult:
             "agent": self.agent,
             "workspace": self.workspace,
             "score": round(self.score, 4),
+            "deployed": self.deployed,
+            "reproducible": self.reproducible,
+            "reproduced_score": (
+                round(self.reproduced_score, 4) if self.reproduced_score is not None else None
+            ),
             "automated": {
                 **self.automated.summary,
                 "checks": [asdict(r) for r in self.automated.results],
@@ -82,14 +90,16 @@ class BenchmarkReport:
             "",
             f"**Mean score:** {self.mean_score:.3f}  ·  **Scenarios:** {len(self.results)}",
             "",
-            "| Scenario | Difficulty | Agent | Automated | Rubric | Score |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| Scenario | Difficulty | Agent | Deployed | Automated | Rubric | Repro | Score |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
         for r in self.results:
             rubric = f"{r.rubric.score:.2f}" if r.rubric.available else "n/a"
+            deployed = {True: "yes", False: "no", None: "—"}[r.deployed]
+            repro = {True: "yes", False: "NO", None: "—"}[r.reproducible]
             lines.append(
-                f"| {r.scenario_id} | {r.difficulty} | {r.agent} | "
-                f"{r.automated.score:.2f} | {rubric} | **{r.score:.2f}** |"
+                f"| {r.scenario_id} | {r.difficulty} | {r.agent} | {deployed} | "
+                f"{r.automated.score:.2f} | {rubric} | {repro} | **{r.score:.2f}** |"
             )
         return "\n".join(lines) + "\n"
 

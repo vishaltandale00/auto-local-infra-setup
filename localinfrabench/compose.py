@@ -9,6 +9,7 @@ host port so the harness (and the AI under test) can reach it.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import yaml
@@ -16,6 +17,7 @@ import yaml
 from .schema import Capability, Device, Scenario
 
 BASE_HOST_PORT = 18000  # device control ports are mapped to 18000 + index
+_HOST_CPUS = float(os.cpu_count() or 2)
 
 
 def _device_environment(scenario: Scenario, device: Device, needs_mqtt: bool) -> dict[str, str]:
@@ -48,10 +50,19 @@ def needs_mqtt_broker(scenario: Scenario) -> bool:
     return any(Capability.mqtt in d.capabilities for d in scenario.devices)
 
 
+def bench_network_name(scenario: Scenario) -> str:
+    """Stable docker network name the devices sit on.
+
+    Pinned (not compose-project-prefixed) so the AI's deployed stack can join it
+    as an external network and reach devices by hostname.
+    """
+    return f"lib-{scenario.id}-net"
+
+
 def render_compose(scenario: Scenario) -> dict:
     """Build the compose dict for a scenario."""
     project = f"lib-{scenario.id}"
-    network = f"{project}-net"
+    network = bench_network_name(scenario)
     use_mqtt = needs_mqtt_broker(scenario)
 
     services: dict[str, dict] = {}
@@ -90,12 +101,17 @@ def render_compose(scenario: Scenario) -> dict:
             svc["image"] = device.emulation.image
         if device.emulation.command:
             svc["command"] = device.emulation.command
-        # resource limits mirror the device's declared budget
+        # Resource limits mirror the device's declared budget, but the enforced
+        # CPU cap is clamped to the host (Docker rejects cpus > host CPUs). The
+        # device's *declared* resources remain truthful via /meta regardless.
+        # Memory floors at 96m so the Python simulator can boot on tiny IoT nodes.
+        cpu_limit = min(device.resources.cpu, _HOST_CPUS)
+        mem_limit = max(device.resources.memory_mb, 96)
         svc["deploy"] = {
             "resources": {
                 "limits": {
-                    "cpus": str(device.resources.cpu),
-                    "memory": f"{device.resources.memory_mb}m",
+                    "cpus": f"{cpu_limit:.2f}",
+                    "memory": f"{mem_limit}m",
                 }
             }
         }
@@ -106,7 +122,9 @@ def render_compose(scenario: Scenario) -> dict:
     return {
         "name": project,
         "services": services,
-        "networks": {network: {"driver": "bridge"}},
+        # `name` pins the docker network name so the AI's deployed stack can join
+        # it via `external: true`.
+        "networks": {network: {"driver": "bridge", "name": network}},
     }
 
 
@@ -116,6 +134,15 @@ def device_host_endpoints(scenario: Scenario, host: str = "127.0.0.1") -> dict[s
         device.id: f"http://{host}:{BASE_HOST_PORT + idx}"
         for idx, device in enumerate(scenario.devices)
     }
+
+
+def device_internal_endpoints(scenario: Scenario) -> dict[str, str]:
+    """Map device id -> base URL reachable from *inside* the bench network.
+
+    This is what the AI's deployed services use to reach devices (by hostname),
+    as opposed to the host-mapped ports the harness uses for probing.
+    """
+    return {device.id: f"http://{device.id}:{device.control_port}" for device in scenario.devices}
 
 
 def write_compose(scenario: Scenario, out_dir: str | Path) -> Path:

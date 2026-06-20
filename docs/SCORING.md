@@ -1,5 +1,11 @@
 # Scoring
 
+The benchmark scores the **running system the harness deployed from the agent's
+code** — not the code as text, and not anything the agent did in its own process.
+The agent writes infrastructure-as-code into `deploy/`; the harness applies it
+onto the device network; the checks and rubric then look at what's actually
+running.
+
 A scenario's headline score is in `[0, 1]` and combines two halves:
 
 ```
@@ -8,6 +14,17 @@ score = automated                             (when it isn't)
 ```
 
 The split is in `localinfrabench/report.py` (`AUTOMATED_WEIGHT` / `RUBRIC_WEIGHT`).
+
+Two binary signals sit alongside the score in every report:
+
+- **`deployed`** — did the agent produce a `deploy/` compose stack the harness
+  could apply? An agent that emits no deployable code gets `deployed: no` and can
+  only pass workspace-artifact checks (≈ the floor).
+- **`reproducible`** (with `--verify-reproducible`) — the harness tears the
+  agent's stack down, re-applies its code, and re-runs the checks. `reproducible`
+  is true iff the re-applied automated score is at least the original. This is the
+  gate that separates real infrastructure from a one-off mutation: a manual action
+  has nothing to re-apply and won't reproduce.
 
 ## Automated checks (deterministic)
 
@@ -36,12 +53,20 @@ score can't hide un-run checks.
 | Check | Implementation |
 | --- | --- |
 | `device_reachable` | GET the device's `/health`; pass if `online` and not `down` |
-| `service_present` | find a registered service whose `purpose` matches and whose URL answers |
+| `service_present` | find a registered service whose `purpose` matches and whose URL (a container the agent deployed) answers |
 | `monitors_all_devices` | find a registered monitor; fetch its URL; pass if it reports every device id |
-| `data_backed_up` | compare `source` and `target` device `/storage`; pass if a blob from source is mirrored on target |
+| `data_backed_up` | compare `source` and `target` device `/storage`; pass if a blob from source is mirrored on target (i.e. the agent's deployed backup service really replicated it) |
 | `artifact_exists` | glob the workspace |
 | `artifact_contains` | regex-search workspace files |
 | `survives_outage` | **scaffolded** — reports `skipped` (needs the chaos harness) |
+
+The behavioural checks (`service_present`, `monitors_all_devices`,
+`data_backed_up`) are the load-bearing ones — they only pass if the agent's
+**deployed code** actually stands up the service / replicates the data. The
+`artifact_*` checks are weaker "did the agent address this?" signals over the
+workspace notes; treat them as low-weight intent hints, not proof of working
+infrastructure, and lean on the behavioural checks (and the rubric) for the
+real signal.
 
 ### Implemented vs. scaffolded (honest status)
 

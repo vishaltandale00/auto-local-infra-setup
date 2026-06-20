@@ -14,15 +14,23 @@ an AI system build the infrastructure to serve them?*
 Each scenario is a network of **real containers** (one per device), run under
 **varying conditions** (intermittency, packet loss, partitions, resource limits).
 The task is **open-ended**: the AI is free to build whatever infrastructure best
-serves the goals. The result is scored two ways — **deterministic checks** that
-verify hard constraints, and an **LLM-judge rubric** that grades design quality.
+serves the goals — but the deliverable is **deployable infrastructure-as-code**.
+The harness **applies that code in the sandbox**, probes the running result, and
+then **re-applies it to verify reproducibility**. The result is scored two ways —
+**deterministic checks** against the deployed system, and an **LLM-judge rubric**
+that grades design quality.
 
 ```
- scenario.yaml ──▶ docker compose ──▶ live network ──▶ AI under test ──▶ scoring ──▶ report
- (devices,           (one container      (control APIs    (builds infra      (checks +     (per-scenario
-  conditions,         per device,          per device)      in a workspace)    rubric)       + aggregate)
-  goals, rubric)      shared MQTT)
+ scenario.yaml ─▶ compose up ─▶ live network ─▶ AI emits IaC ─▶ harness applies it ─▶ probe + score ─▶ report
+ (devices,         (one           (control APIs   (deploy/        (docker compose up   (checks vs      (score +
+  conditions,       container       per device)     compose +       on the device        the running    deployed +
+  goals, rubric)    per device)                     scripts)        network)             system)        reproducible)
+                                                                         │
+                                                                         └─▶ re-apply ─▶ does the state return? (reproducibility)
 ```
+
+Because the signal comes from *running the agent's code*, a one-off manual
+mutation has nothing to run — it can't pass, and it can't be reproduced.
 
 ## Why this is hard
 
@@ -47,12 +55,14 @@ make build-device       # docker build -t localinfra/device:latest devices/base
 # 3. See what's available
 lib list
 
-# 4. Run a scenario end-to-end with a reference agent
-lib run 04-family-home --agent baselines.scripted_monitor_agent:ScriptedMonitorAgent
+# 4. Run a scenario end-to-end with a reference agent (+ reproducibility gate)
+lib run 04-family-home --agent baselines.scripted_monitor_agent:ScriptedMonitorAgent --verify-reproducible
 ```
 
-`lib run` brings the network up, hands it to the agent, scores the result, tears
-the network down, and writes `report.md` / `report.json` under `.runs/<scenario>/`.
+`lib run` brings the network up, lets the agent emit its infrastructure-as-code,
+**applies that code** onto the device network, scores the running result,
+optionally re-applies it to check reproducibility, tears everything down, and
+writes `report.md` / `report.json` under `.runs/<scenario>/`.
 
 To enable the LLM-judge half of scoring, install the judge extra and set a key:
 
@@ -79,13 +89,15 @@ to add your own.
 ## What an AI under test plugs into
 
 The AI implements a tiny contract (`Agent.run(ctx)`): it's handed a brief with the
-goals and a live handle to every device, and it builds infrastructure into a
-workspace — writing artifacts and standing up services that talk to the device
-control APIs. Two reference agents ship in `baselines/`:
+goals and a live handle to every device, and it writes **deployable
+infrastructure-as-code** into `ctx.deploy_dir` (at minimum a `docker-compose.yml`
+whose services join the device network). The harness applies it and tests the
+running result. Two reference agents ship in `baselines/`:
 
-- `noop_agent` — builds nothing (the floor; scores near zero).
-- `scripted_monitor_agent` — discovers devices, stands up a fleet monitor, runs
-  a backup pass, writes an architecture note. A baseline to beat.
+- `noop_agent` — produces no code (the floor: `deployed=no`, scores near zero).
+- `scripted_monitor_agent` — emits a real compose stack (a fleet-monitor service
+  + a backup-runner service) that the harness deploys onto the device network. A
+  baseline to beat.
 
 See [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md) to wire in a real agent
 (e.g. a Claude-driven coding agent or a managed agent).
@@ -94,14 +106,27 @@ See [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md) to wire in a real agent
 
 Each scenario's headline score in `[0, 1]` combines:
 
-- **Automated checks** — deterministic probes of the live network and the
-  workspace (every device monitored? backups present? service reachable?).
+- **Automated checks** — deterministic probes of the *deployed* system (every
+  device monitored? backups actually replicated? the automation service
+  reachable?), plus `deployed` and `reproducible` flags.
 - **LLM-judge rubric** — a judge model scores design-quality dimensions 0–5
   against the goals and conditions.
 
-When the rubric is unavailable (no key), the automated score stands alone.
-Details and the honest list of what's fully implemented vs. scaffolded are in
-[docs/SCORING.md](docs/SCORING.md).
+When the rubric is unavailable (no key), the automated score stands alone. On the
+bundled scenarios the scripted baseline already shows a real gradient from the
+deterministic half alone — it aces the simple backup/monitor scenarios and falls
+short on the ones that need automation, security, or partition-tolerance:
+
+| scenario | difficulty | scripted baseline (automated only) |
+| --- | --- | --- |
+| solo-laptop | trivial | 1.00 |
+| personal-devices | medium | 1.00 |
+| studio-smart-home | easy | 0.75 |
+| family-home | hard | 0.86 |
+| smart-home-pro | extreme | 0.78 |
+
+(`noop` scores ~0.33 with `deployed=no` everywhere.) Details and the honest list
+of what's fully implemented vs. scaffolded are in [docs/SCORING.md](docs/SCORING.md).
 
 ## Repository layout
 
@@ -116,12 +141,14 @@ tests/                schema + loader unit tests
 
 ## Status
 
-v0.1 — the harness, emulation, scenarios, and the deterministic + rubric scoring
-paths are implemented and run end-to-end (verified on Docker). Some advanced
-checks (e.g. forced-partition chaos testing for `survives_outage`) are scaffolded
-and reported as `skipped` rather than silently passed — see
-[docs/SCORING.md](docs/SCORING.md). Contributions of scenarios and agent adapters
-are welcome.
+v0.2 — the deliverable is now **deployable infrastructure-as-code**: the harness
+applies the agent's code onto the live device network, scores the running system,
+and verifies reproducibility by re-applying it. Harness, emulation, all 5
+scenarios, both reference agents, and the deterministic + rubric scoring paths run
+end-to-end (verified on Docker across trivial → extreme). The one scaffolded piece
+is the forced-partition chaos test for `survives_outage`, reported as `skipped`
+rather than silently passed — see [docs/SCORING.md](docs/SCORING.md).
+Contributions of scenarios and agent adapters are welcome.
 
 ## License
 

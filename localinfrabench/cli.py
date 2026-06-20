@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +20,15 @@ from . import __version__
 from .agent import build_context, load_agent
 from .compose import device_host_endpoints, write_compose
 from .loader import discover_scenarios, load_scenario, resolve_scenario
-from .network import compose_down, compose_up, run_dir, wait_for_devices
+from .network import (
+    apply_agent_stack,
+    compose_down,
+    compose_up,
+    destroy_agent_stack,
+    run_dir,
+    wait_for_devices,
+    wait_for_services,
+)
 from .report import BenchmarkReport, ScenarioResult
 from .scoring.automated import run_checks
 from .scoring.rubric import score_rubric
@@ -102,23 +111,52 @@ def cmd_run(args: argparse.Namespace) -> int:
     sc = resolve_scenario(args.scenario)
     agent = load_agent(args.agent)
     workspace = Path(args.workspace) if args.workspace else run_dir(sc) / "workspace"
+    # Start from a clean slate so stale artifacts from a prior run can't leak in
+    # (e.g. a previous agent's deploy/ stack getting applied for this one).
+    if workspace.exists():
+        shutil.rmtree(workspace)
     workspace.mkdir(parents=True, exist_ok=True)
 
     _print(f"== {sc.id}: {sc.title} ==")
     _print(f"starting network ({len(sc.devices)} devices)…")
     compose_up(sc)
+    deployed = False
     try:
         ready = wait_for_devices(sc, timeout=args.timeout)
-        n_ready = sum(ready.values())
-        _print(f"{n_ready}/{len(ready)} devices reachable")
+        _print(f"{sum(ready.values())}/{len(ready)} devices reachable")
 
+        # 1. The AI produces deployable infrastructure-as-code.
         ctx = build_context(sc, workspace)
         _print(f"handing scenario to agent {agent.name!r}…")
         agent.run(ctx)
 
+        # 2. The harness APPLIES that code in the sandbox (joined to the device network).
+        _print("applying the agent's infrastructure-as-code…")
+        deployed = apply_agent_stack(sc, workspace)
+        if deployed:
+            wait_for_services(workspace, timeout=args.timeout)
+        else:
+            _print("  (agent produced no deploy/docker-compose.yml — nothing to apply)")
+
+        # 3. Score the running result.
         _print("scoring…")
         result = _score_scenario(sc, workspace, agent.name)
+        result.deployed = deployed
+
+        # 4. Reproducibility gate: re-apply the same code, confirm the state returns.
+        if args.verify_reproducible and deployed:
+            _print("verifying reproducibility (re-applying the agent's code)…")
+            destroy_agent_stack(sc, workspace)
+            apply_agent_stack(sc, workspace)
+            wait_for_services(workspace, timeout=args.timeout)
+            reproduced = run_checks(sc, workspace)
+            result.reproduced_score = reproduced.score
+            # Reproducible if re-applying restores at least the original automated score.
+            result.reproducible = reproduced.score >= result.automated.score - 1e-9
+            _print(f"  re-applied automated score: {reproduced.score:.2f} "
+                   f"(reproducible={result.reproducible})")
     finally:
+        destroy_agent_stack(sc, workspace)
         if not args.keep_up:
             _print("tearing down network…")
             compose_down(sc)
@@ -164,6 +202,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--workspace", default=None, help="where the agent writes output")
     sp.add_argument("--timeout", type=float, default=60.0)
     sp.add_argument("--keep-up", action="store_true", help="don't tear the network down")
+    sp.add_argument("--verify-reproducible", action="store_true",
+                    help="re-apply the agent's code and confirm the state returns")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("score", help="score an existing workspace against a live network")

@@ -1,8 +1,10 @@
 # Agent interface
 
 The AI system under test plugs in through one small contract. The harness brings
-the network up, hands the agent a brief plus a live handle to every device, and
-the agent builds whatever infrastructure serves the goals.
+the network up and hands the agent a brief plus a live handle to every device.
+The agent's job is to **produce deployable infrastructure-as-code**; the harness
+then applies that code onto the device network, tests the running result, and
+re-applies it to check reproducibility.
 
 ## The contract
 
@@ -35,14 +37,20 @@ class AgentContext:
     title: str
     summary: str
     goals: list[dict]            # [{id, description, priority}, ...]
-    devices: list[DeviceHandle]  # one per device, with a live endpoint
-    workspace: Path              # write all your output here
+    devices: list[DeviceHandle]  # one per device, with live endpoints
+    workspace: Path              # write notes/artifacts here
+    deploy_dir: Path             # write your DEPLOYABLE IaC here (harness applies it)
+    bench_network: str           # external docker network the devices sit on
     mqtt: str | None             # "host:port" of the shared broker, if any
 ```
 
-Each `DeviceHandle` carries `id`, `name`, `type`, `capabilities`, `tags`, and an
-`endpoint` — the base URL of that device's control API, reachable from where your
-agent runs.
+Each `DeviceHandle` carries `id`, `name`, `type`, `capabilities`, `tags`, and two
+addresses for the device's control API:
+
+- `endpoint` — host-reachable (e.g. `http://127.0.0.1:18000`), for analysis your
+  agent does directly.
+- `internal_endpoint` — in-network (e.g. `http://laptop:8080`), what your
+  **deployed** services use to reach the device by hostname.
 
 `ctx.to_brief()` returns a JSON-serializable version of all of this (handy for
 prompting an LLM-based agent).
@@ -65,15 +73,33 @@ should expect that.
 
 ## How you express what you built
 
-The scorer inspects two things, so make your work visible in both:
+Your work has to be **deployable code the harness can apply**, plus pointers so
+the scorer can find your running services:
 
-1. **Artifacts** — write configs, scripts, IaC, and notes anywhere under
-   `ctx.workspace`. (`artifact_exists` / `artifact_contains` checks and the rubric
-   read these.)
+1. **Infrastructure-as-code** — write your deployable infrastructure under
+   `ctx.deploy_dir`. At minimum a `docker-compose.yml` whose services attach to
+   the **external** network named in `ctx.bench_network`, so they run as real
+   containers next to the devices and reach them at their `internal_endpoint`
+   (`http://<device-id>:8080`). The harness runs `docker compose up` on it. Put
+   any scripts/configs your services need alongside it (mount them in).
 
-2. **Registered services** — if you stand up a service (a monitor, an automation
-   controller, a backup coordinator), register it by writing
-   `ctx.workspace/services/<name>.json`:
+   ```yaml
+   # ctx.deploy_dir/docker-compose.yml
+   services:
+     fleet-monitor:
+       image: python:3.12-slim
+       command: ["python", "-u", "/srv/monitor.py"]
+       environment: { DEVICES: "laptop,nas,phone", PORT: "9000" }
+       volumes: ["./monitor.py:/srv/monitor.py:ro"]
+       ports: ["54321:9000"]          # publish so the harness can probe it
+       networks: [bench]
+   networks:
+     bench: { external: true, name: "<ctx.bench_network>" }
+   ```
+
+2. **Registered services** — for each service you want verified, publish a host
+   port and register it by writing `ctx.workspace/services/<name>.json` with a
+   **host-reachable** URL:
 
    ```json
    {
@@ -84,30 +110,39 @@ The scorer inspects two things, so make your work visible in both:
    }
    ```
 
-   The `service_present` and `monitors_all_devices` checks fetch the `url`. A
-   monitor passes `monitors_all_devices` when its endpoint reports every device id
-   in the scenario (the scorer pulls ids out of arbitrary JSON shapes, so report
-   them however you like).
+   The `service_present` / `monitors_all_devices` checks fetch the `url`. A
+   `service_present` check matches on the `purpose` keyword (e.g. `automation`,
+   `security`, `monitor`). A monitor passes `monitors_all_devices` when its
+   endpoint reports every device id (the scorer pulls ids out of arbitrary JSON,
+   so report them however you like).
 
-## Where your service runs
+3. **Notes** — leave a human-readable `ARCHITECTURE.md` (or similar) under
+   `ctx.workspace`; the rubric judge reads it.
 
-For the in-process `lib run` path, a service you launch on a background thread
-stays alive through scoring (same process). If your agent runs out-of-process or
-deploys onto a device container, just make sure the registered `url` is reachable
-from the host at scoring time. `baselines/scripted_monitor_agent.py` shows the
-simplest version: a stdlib HTTP server on a free port, registered by URL.
+## Where your services run — and reproducibility
+
+Your services run as **real containers the harness deploys** from your code, on
+the device network. Nothing runs in the agent process — if you start a thread in
+`run()`, it dies when `run()` returns and won't be there at scoring time. That's
+deliberate: with `--verify-reproducible`, the harness tears your stack down,
+re-applies your code, and confirms the state returns. Only genuine, re-runnable
+infrastructure survives that. `baselines/scripted_monitor_agent.py` is the
+reference: it writes `monitor.py`, `backup.py`, and a `docker-compose.yml` into
+`deploy/` — that compose file is the deliverable the harness applies.
 
 ## Wiring in a real agent
 
 The contract is intentionally thin so you can adapt any agent:
 
 - **A coding/agentic LLM** (e.g. a Claude-driven agent): pass `ctx.to_brief()` as
-  the task, give it shell/file tools scoped to `ctx.workspace`, and let it build.
-  The brief already tells it the device API and the service-registration
-  convention.
-- **A managed agent**: mount `ctx.workspace`, hand it the brief, and have the
-  orchestrator proxy device calls if needed.
-- **A human baseline**: implement `run` to pause, let a person build in the
-  workspace, then return.
+  the task, give it shell/file tools scoped to `ctx.workspace`, and let it write
+  its infrastructure-as-code into `deploy/`. The brief already specifies the IaC
+  deliverable, the device API, the bench network, and the registration convention.
+- **A managed agent**: mount `ctx.workspace`, hand it the brief, and let it commit
+  its compose/scripts to `deploy/`; the harness applies them.
+- **A human baseline**: implement `run` to pause, let a person author the IaC in
+  `deploy/`, then return.
 
+The harness — not your agent — runs `docker compose up` on `deploy/`, so the
+agent doesn't need Docker access itself; it just has to produce correct code.
 Keep secrets out of the workspace — the rubric judge reads it.

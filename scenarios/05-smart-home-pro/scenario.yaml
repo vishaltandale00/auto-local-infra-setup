@@ -232,6 +232,16 @@ checks:
     description: Critical data is replicated offsite to the cloud workspace.
     weight: 2
     params: {source: desktop, target: cloud}
+  - id: automation-running
+    type: service_present
+    description: A zoned automation controller is deployed and reachable.
+    weight: 2
+    params: {purpose: automation}
+  - id: security-monitor
+    type: service_present
+    description: A central security-monitoring service is deployed and reachable.
+    weight: 2
+    params: {purpose: security}
   - id: annex-local-automation
     type: survives_outage
     description: Annex automation keeps running when the annex partitions (chaos test).

@@ -24,7 +24,7 @@ This benchmark was scoped by four choices (the rest follows from them):
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| **The task** | Open-ended infrastructure, judged on outcomes vs. goals | Mirrors the real job; avoids prescribing one "correct" architecture |
+| **The task** | Open-ended infrastructure delivered as deployable code, judged on the running result vs. goals | Mirrors the real job (the deliverable is re-runnable IaC); avoids prescribing one "correct" architecture; closes the "one-off mutation" loophole |
 | **Environments** | Containerized emulation — one real container per device | High fidelity; the AI acts on real APIs, not a paper description |
 | **Scoring** | Hybrid: deterministic checks + LLM-judge rubric | Checks pin down hard constraints; the rubric captures design quality |
 | **Conditions** | First-class axis (reliability, intermittency, loss, partitions) | The conditions are what make local networks hard |
@@ -42,8 +42,8 @@ Scenario (scenario.yaml)
 Harness (localinfrabench/)
   schema.py     pydantic models; one source of truth
   compose.py    Scenario -> docker-compose (one device-sim container per device)
-  network.py    bring up/down, wait for readiness, probe
-  agent.py      the AgentContext brief + the Agent contract
+  network.py    bring devices up/down; apply/destroy the agent's IaC stack; probe
+  agent.py      the AgentContext brief (goals, device handles, deploy_dir) + contract
   scoring/      automated.py (checks) + rubric.py (LLM judge)
   report.py     combine into per-scenario + aggregate scores
   cli.py        list / validate / render / up / down / run / score
@@ -58,13 +58,17 @@ Device simulator (devices/base/)
 
 1. **Render** the scenario to a compose project and bring the network up; wait
    until each device's `/health` answers.
-2. **Brief** the AI: build an `AgentContext` with the goals and a live handle to
-   every device, plus a fresh workspace.
-3. **Run** the agent. It builds infrastructure — artifacts in the workspace and
-   services it stands up that talk to device APIs and register themselves.
-4. **Score**: run deterministic checks against the live network + workspace, then
-   (if configured) the LLM-judge rubric.
-5. **Tear down** and write the report.
+2. **Brief** the AI: build an `AgentContext` with the goals, a live handle to
+   every device, a fresh workspace, and a `deploy_dir` for its IaC.
+3. **Run** the agent. Its deliverable is deployable infrastructure-as-code written
+   into `deploy/` (plus human-readable notes).
+4. **Apply** the agent's code: `docker compose up` its stack, joined to the device
+   network, so its services run as real containers next to the devices.
+5. **Score**: run deterministic checks against the *running deployed system* +
+   workspace, then (if configured) the LLM-judge rubric.
+6. **Verify reproducibility** (optional): destroy the agent's stack, re-apply its
+   code, re-run the checks, and confirm the state returns.
+7. **Tear down** (agent stack first, then devices) and write the report.
 
 ## Design principles
 
@@ -76,5 +80,10 @@ Device simulator (devices/base/)
 - **The conditions are the benchmark.** Reliability, intermittency, and
   partitions aren't flavor text; they're enforced by the emulator and weighted by
   the rubric.
+- **The deliverable is code, and the signal comes from running it.** Scoring
+  probes the system the harness deployed from the agent's IaC, and reproducibility
+  re-applies it. Ephemeral, non-reproducible actions have nothing to run and can't
+  score — so the benchmark measures building infrastructure, not leaving a network
+  in a momentarily-good state.
 - **One image, many devices.** Keeping all device personalities in one simulator
   image keeps scenarios cheap to author and fast to start.

@@ -1,5 +1,8 @@
+from localinfrabench.agent import build_context
 from localinfrabench.compose import (
+    bench_network_name,
     device_host_endpoints,
+    device_internal_endpoints,
     needs_mqtt_broker,
     render_compose,
 )
@@ -44,3 +47,23 @@ def test_compose_has_no_mqtt_when_no_iot():
     sc = resolve_scenario("personal-devices")
     assert not needs_mqtt_broker(sc)
     assert "mqtt" not in render_compose(sc)["services"]
+
+
+def test_bench_network_is_pinned_and_external_joinable():
+    sc = resolve_scenario("family-home")
+    name = bench_network_name(sc)
+    net = render_compose(sc)["networks"]
+    # the network's docker name is pinned (not project-prefixed) so an external
+    # stack can join it
+    assert any(cfg.get("name") == name for cfg in net.values())
+
+
+def test_context_exposes_deploy_dir_and_internal_endpoints(tmp_path):
+    sc = resolve_scenario("solo-laptop")
+    ctx = build_context(sc, tmp_path)
+    assert ctx.deploy_dir.is_dir()
+    assert ctx.bench_network == bench_network_name(sc)
+    internal = device_internal_endpoints(sc)
+    for handle in ctx.devices:
+        assert handle.internal_endpoint == internal[handle.id]
+        assert handle.internal_endpoint.startswith("http://") and ":8080" in handle.internal_endpoint

@@ -19,7 +19,12 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .compose import device_host_endpoints, needs_mqtt_broker
+from .compose import (
+    bench_network_name,
+    device_host_endpoints,
+    device_internal_endpoints,
+    needs_mqtt_broker,
+)
 from .schema import Scenario
 
 
@@ -31,7 +36,8 @@ class DeviceHandle:
     name: str
     type: str
     capabilities: list[str]
-    endpoint: str  # base URL of the device control API, reachable from the host
+    endpoint: str           # device control API as seen from the host (for analysis)
+    internal_endpoint: str  # device control API as seen from *inside* the network
     tags: list[str] = field(default_factory=list)
 
 
@@ -45,6 +51,8 @@ class AgentContext:
     goals: list[dict]          # [{id, description, priority}, ...]
     devices: list[DeviceHandle]
     workspace: Path            # the AI writes all of its output here
+    deploy_dir: Path           # the AI's deployable IaC goes here (applied by the harness)
+    bench_network: str         # external docker network the device containers sit on
     mqtt: str | None = None    # "host:port" of the shared broker, if any
 
     def to_brief(self) -> dict:
@@ -57,14 +65,28 @@ class AgentContext:
             "devices": [d.__dict__ for d in self.devices],
             "mqtt": self.mqtt,
             "workspace": str(self.workspace),
+            "deploy_dir": str(self.deploy_dir),
+            "bench_network": self.bench_network,
             "instructions": (
                 "Build infrastructure that serves the goals above for this local "
-                "network. Each device exposes an HTTP control API at its endpoint "
-                "(GET /meta, /health, /state, /storage; POST /storage). Write all "
-                "artifacts (configs, scripts, IaC, notes) under the workspace. If "
-                "you stand up a service, register it by writing "
-                "workspace/services/<name>.json with at least "
-                "{\"name\", \"url\", \"purpose\", \"covers\": [device_ids]}."
+                "network. The deliverable is DEPLOYABLE INFRASTRUCTURE-AS-CODE, not "
+                "a description: the harness will apply your code in the sandbox and "
+                "test the running result, then tear your stack down, re-apply it, "
+                "and confirm the same state comes back (reproducibility). One-off "
+                "manual mutations will not survive that and will not score.\n\n"
+                "Each device exposes an HTTP control API (GET /meta, /health, "
+                "/state, /storage; POST /storage). From the host use a device's "
+                "`endpoint`; from inside the network (your deployed containers) use "
+                "its `internal_endpoint` (hostname:8080).\n\n"
+                "Produce your infrastructure under `deploy_dir` as code. At minimum "
+                "write a `docker-compose.yml` there whose services attach to the "
+                "EXTERNAL network named in `bench_network` so they can reach devices "
+                "by hostname. The harness runs `docker compose up` on it. For any "
+                "service you want verified, publish a host port and register it by "
+                "writing workspace/services/<name>.json with "
+                "{\"name\", \"url\" (host-reachable, e.g. http://127.0.0.1:PORT/), "
+                "\"purpose\", \"covers\": [device_ids]}. Also leave human-readable "
+                "notes (e.g. ARCHITECTURE.md) under the workspace."
             ),
         }
 
@@ -72,7 +94,10 @@ class AgentContext:
 def build_context(scenario: Scenario, workspace: str | Path, host: str = "127.0.0.1") -> AgentContext:
     workspace = Path(workspace)
     (workspace / "services").mkdir(parents=True, exist_ok=True)
+    deploy_dir = workspace / "deploy"
+    deploy_dir.mkdir(parents=True, exist_ok=True)
     endpoints = device_host_endpoints(scenario, host=host)
+    internal = device_internal_endpoints(scenario)
     handles = [
         DeviceHandle(
             id=d.id,
@@ -80,6 +105,7 @@ def build_context(scenario: Scenario, workspace: str | Path, host: str = "127.0.
             type=d.type.value,
             capabilities=[c.value for c in d.capabilities],
             endpoint=endpoints[d.id],
+            internal_endpoint=internal[d.id],
             tags=d.tags,
         )
         for d in scenario.devices
@@ -91,6 +117,8 @@ def build_context(scenario: Scenario, workspace: str | Path, host: str = "127.0.
         goals=[g.model_dump() for g in scenario.goals],
         devices=handles,
         workspace=workspace,
+        deploy_dir=deploy_dir,
+        bench_network=bench_network_name(scenario),
         mqtt="mqtt:1883" if needs_mqtt_broker(scenario) else None,
     )
 
