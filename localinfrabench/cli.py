@@ -30,8 +30,10 @@ from .network import (
     wait_for_services,
 )
 from .report import BenchmarkReport, ScenarioResult
+from .scoring.adaptation import score_adaptation
 from .scoring.automated import run_checks
 from .scoring.rubric import score_rubric
+from .workload import play_workload
 
 
 def _print(msg: str = "") -> None:
@@ -138,9 +140,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         else:
             _print("  (agent produced no deploy/docker-compose.yml — nothing to apply)")
 
-        # 3. Score the running result.
+        # 3. Play the live event stream and score how the deployed infra copes.
+        adaptation = None
+        if sc.workload.events:
+            n_expected = sum(1 for e in sc.workload.events if e.expect)
+            _print(f"playing workload: {len(sc.workload.events)} events over "
+                   f"{sc.workload.duration_s:.0f}s ({n_expected} scored)…")
+            run = play_workload(sc, on_event=lambda e: _print(f"  → {e.type} ({e.source})"))
+            adaptation = score_adaptation(sc, run, workspace)
+
+        # 4. Score the (now post-workload) build-once state + rubric.
         _print("scoring…")
         result = _score_scenario(sc, workspace, agent.name)
+        result.adaptation = adaptation
         result.deployed = deployed
 
         # 4. Reproducibility gate: re-apply the same code, confirm the state returns.

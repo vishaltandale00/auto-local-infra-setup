@@ -118,3 +118,39 @@ rubric:
   - id: simplicity
     description: Is the solution appropriately lightweight for a studio apartment?
     weight: 1
+
+# Automation is the point here, so the workload is mostly closed-loop control:
+# the deployed controller must react to presence and a thermostat spike.
+workload:
+  duration_s: 50
+  events:
+    - id: owner-leaves
+      at: 6
+      source: phone
+      type: presence.leave
+      description: Owner leaves — lights should go off.
+      expect:
+        kind: device_command
+        target: bulb-living
+        within_s: 10
+        params: {command: "off"}
+    - id: owner-home
+      at: 18
+      source: phone
+      type: presence.join
+      description: Owner returns — living room light should come on.
+      expect:
+        kind: device_command
+        target: bulb-living
+        within_s: 10
+        params: {command: "on"}
+    - id: heat-spike
+      at: 30
+      source: thermostat
+      type: reading.spike
+      description: Thermostat reading jumps; automation should correct it.
+      expect:
+        kind: state_converges
+        target: thermostat
+        within_s: 14
+        params: {field: temperature_c, value: 21.5, tolerance: 1.0}

@@ -271,3 +271,77 @@ rubric:
   - id: operational-realism
     description: Could a competent operator actually run this estate from what the AI produced?
     weight: 1
+
+# A two-zone estate throws a dense, mixed event stream — including events in the
+# annex, which periodically partitions. The deployed control plane is scored
+# mostly on how it copes (adaptation is dominant at this difficulty).
+workload:
+  duration_s: 85
+  events:
+    - id: owner-leaves
+      at: 6
+      source: phone
+      type: presence.leave
+      description: Owner leaves the estate; main lighting should go off.
+      expect:
+        kind: device_command
+        target: bulb-main-1
+        within_s: 10
+        params: {command: "off"}
+    - id: main-motion
+      at: 16
+      source: sensor-main
+      type: motion.detected
+      description: Motion in the main house; lights on.
+      expect:
+        kind: device_command
+        target: bulb-main-1
+        within_s: 8
+        params: {command: "on"}
+    - id: annex-camera
+      at: 26
+      source: cam-annex
+      type: motion.detected
+      description: Annex camera sees motion; security must record it.
+      expect:
+        kind: event_ingested
+        within_s: 12
+    - id: annex-heat
+      at: 36
+      source: thermostat-annex
+      type: reading.spike
+      description: Annex thermostat spikes; zoned climate control should correct it.
+      expect:
+        kind: state_converges
+        target: thermostat-annex
+        within_s: 16
+        params: {field: temperature_c, value: 21.5, tolerance: 1.0}
+    - id: backup-now
+      at: 50
+      source: tablet-annex
+      type: user.command
+      description: On-demand backup of the studio desktop to the NAS cluster.
+      payload: {intent: "back up the studio desktop now"}
+      expect:
+        kind: storage_delta
+        target: nas-1
+        within_s: 18
+        params: {source: desktop}
+    - id: gate-camera
+      at: 62
+      source: cam-gate
+      type: motion.detected
+      description: Gate camera motion; security must record it.
+      expect:
+        kind: event_ingested
+        within_s: 12
+    - id: main-heat
+      at: 72
+      source: thermostat-main
+      type: reading.spike
+      description: Main thermostat spikes; climate control should correct it.
+      expect:
+        kind: state_converges
+        target: thermostat-main
+        within_s: 14
+        params: {field: temperature_c, value: 21.5, tolerance: 1.0}

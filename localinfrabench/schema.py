@@ -191,6 +191,75 @@ class RubricDimension(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
+# Workload: the live stream of events the infrastructure must handle
+# --------------------------------------------------------------------------- #
+class EventType(str, Enum):
+    """Things that happen on the network after the AI has built its infra.
+
+    These are the stimuli. The harness injects them at their scheduled time;
+    the AI's *deployed* infrastructure is judged on how it responds.
+    """
+
+    # user-originated
+    user_command = "user.command"          # the owner asks for something (intent payload)
+    # device-originated
+    motion_detected = "motion.detected"    # a camera/sensor sees motion
+    presence_leave = "presence.leave"      # a device leaves the network (owner goes out)
+    presence_join = "presence.join"        # a device rejoins
+    reading_spike = "reading.spike"        # a telemetry reading jumps (heat, humidity, ...)
+    storage_fill = "storage.fill"          # a storage target nears capacity
+    battery_low = "battery.low"            # a battery device gets low
+    device_offline = "device.offline"      # a device drops off
+    device_online = "device.online"        # a device comes back
+
+
+class ExpectationKind(str, Enum):
+    """How we verify the AI's infrastructure handled an event correctly."""
+
+    device_command = "device_command"      # infra commanded a target device (check its command log)
+    event_ingested = "event_ingested"      # infra recorded/surfaced the event (check a service)
+    storage_delta = "storage_delta"         # infra replicated data in response (new blob on target)
+    state_converges = "state_converges"      # a device reached a target state (e.g. setpoint)
+
+
+class Expectation(BaseModel):
+    """What correct handling of an event looks like, and by when."""
+
+    kind: ExpectationKind
+    within_s: float = Field(15.0, gt=0.0, description="Deadline after the event fires.")
+    target: str | None = Field(None, description="Device id the response acts on, if any.")
+    # kind-specific matchers (all optional; see scoring/adaptation.py):
+    #   device_command : command (str), value (any)
+    #   event_ingested : (matched by event source+type)
+    #   storage_delta  : source (device id whose data should land on target)
+    #   state_converges: field (telemetry key), value (target), tolerance (float)
+    params: dict[str, Any] = Field(default_factory=dict)
+    weight: float = Field(1.0, ge=0.0)
+
+
+class Event(BaseModel):
+    """One stimulus on the timeline."""
+
+    id: str
+    at: float = Field(..., ge=0.0, description="Seconds after the workload starts.")
+    source: str = Field(..., description="Device id, or 'user'.")
+    type: EventType
+    description: str = ""
+    payload: dict[str, Any] = Field(default_factory=dict)
+    expect: Expectation | None = Field(
+        None, description="If set, the AI's infra is scored on satisfying it. "
+        "Events with no expectation are pure background activity.",
+    )
+
+
+class Workload(BaseModel):
+    """A timeline of events the infrastructure must handle in real time."""
+
+    duration_s: float = Field(60.0, gt=0.0, description="How long to run the timeline.")
+    events: list[Event] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------------- #
 # Scenario
 # --------------------------------------------------------------------------- #
 class Scenario(BaseModel):
@@ -203,6 +272,7 @@ class Scenario(BaseModel):
     goals: list[Goal] = Field(..., min_length=1)
     checks: list[Check] = Field(default_factory=list)
     rubric: list[RubricDimension] = Field(default_factory=list)
+    workload: Workload = Field(default_factory=Workload)
 
     @model_validator(mode="after")
     def _validate_references(self) -> "Scenario":
@@ -220,6 +290,25 @@ class Scenario(BaseModel):
                     raise ValueError(
                         f"check {check.id!r} references unknown device id: {ref!r}"
                     )
+        event_ids = set()
+        for event in self.workload.events:
+            if event.id in event_ids:
+                raise ValueError(f"duplicate event id: {event.id!r}")
+            event_ids.add(event.id)
+            if event.source != "user" and event.source not in ids:
+                raise ValueError(
+                    f"event {event.id!r} has unknown source: {event.source!r}"
+                )
+            if event.expect and event.expect.target and event.expect.target not in ids:
+                raise ValueError(
+                    f"event {event.id!r} expectation targets unknown device: "
+                    f"{event.expect.target!r}"
+                )
+            src = event.expect.params.get("source") if event.expect else None
+            if isinstance(src, str) and src not in ids:
+                raise ValueError(
+                    f"event {event.id!r} expectation references unknown device: {src!r}"
+                )
         return self
 
     def device(self, device_id: str) -> Device:

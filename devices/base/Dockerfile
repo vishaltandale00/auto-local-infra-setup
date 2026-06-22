@@ -1,5 +1,5 @@
-# The universal device simulator image. One image, many device personalities,
-# selected at runtime by the DEVICE_PROFILE environment variable.
+# The universal event-driven device simulator. One image, many device
+# personalities, selected at runtime by the DEVICE_PROFILE environment variable.
 FROM python:3.12-slim
 
 # paho-mqtt is optional (IoT telemetry); the sim degrades gracefully without it.

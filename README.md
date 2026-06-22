@@ -15,22 +15,29 @@ Each scenario is a network of **real containers** (one per device), run under
 **varying conditions** (intermittency, packet loss, partitions, resource limits).
 The task is **open-ended**: the AI is free to build whatever infrastructure best
 serves the goals — but the deliverable is **deployable infrastructure-as-code**.
-The harness **applies that code in the sandbox**, probes the running result, and
-then **re-applies it to verify reproducibility**. The result is scored two ways —
-**deterministic checks** against the deployed system, and an **LLM-judge rubric**
-that grades design quality.
+The harness **applies that code in the sandbox**, then **plays a live stream of
+events** at the network — the user issuing commands, devices reporting motion,
+presence changing, readings spiking — and scores whether the AI's *deployed*
+infrastructure adapts to them in real time. Scoring has three parts: **build-once
+checks** (the system at rest), **adaptation** (how it handles the event stream —
+dominant on harder scenarios), and an **LLM-judge rubric** (design quality).
 
 ```
- scenario.yaml ─▶ compose up ─▶ live network ─▶ AI emits IaC ─▶ harness applies it ─▶ probe + score ─▶ report
- (devices,         (one           (control APIs   (deploy/        (docker compose up   (checks vs      (score +
-  conditions,       container       per device)     compose +       on the device        the running    deployed +
-  goals, rubric)    per device)                     scripts)        network)             system)        reproducible)
-                                                                         │
-                                                                         └─▶ re-apply ─▶ does the state return? (reproducibility)
+ scenario.yaml ─▶ compose up ─▶ AI emits IaC ─▶ harness applies it ─▶ play event stream ─▶ score ─▶ report
+ (devices,         (one           (deploy/        (docker compose up    (user + device      (build +   (per-scenario
+  conditions,       container       compose +       on the device         events injected     adapt +    + aggregate)
+  goals, events,    per device)     scripts)        network)              in real time)       rubric)
+  rubric)
+                                                         │
+                                                         └─▶ re-apply ─▶ does the state return? (reproducibility)
 ```
 
-Because the signal comes from *running the agent's code*, a one-off manual
-mutation has nothing to run — it can't pass, and it can't be reproduced.
+Two properties fall out of this design:
+- The signal comes from *running the agent's code*, so a one-off manual mutation
+  has nothing to run — it can't pass, and it can't be reproduced.
+- The signal comes from *reacting to events that happen after the AI is gone*, so
+  a static build can't fake it. This is why a fixed monitor+backup recipe, which
+  used to score 1.00, now scores far lower on the scenarios with real activity.
 
 ## Why this is hard
 
@@ -95,9 +102,12 @@ whose services join the device network). The harness applies it and tests the
 running result. Two reference agents ship in `baselines/`:
 
 - `noop_agent` — produces no code (the floor: `deployed=no`, scores near zero).
-- `scripted_monitor_agent` — emits a real compose stack (a fleet-monitor service
-  + a backup-runner service) that the harness deploys onto the device network. A
-  baseline to beat.
+- `scripted_monitor_agent` — emits a real compose stack (monitor + backup) that
+  the harness deploys. Good at the static build, **poor at the event stream**
+  (adaptation ≈ 0) — it shows what a build-once solution leaves on the table.
+- `reactive_agent` — deploys a controller that polls device `/events` and reacts
+  (presence→lighting, motion→lighting/security, thermostat spike→correction, user
+  "backup now"→on-demand replication). The baseline that actually adapts.
 
 See [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md) to wire in a real agent
 (e.g. a Claude-driven coding agent or a managed agent).
@@ -106,27 +116,31 @@ See [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md) to wire in a real agent
 
 Each scenario's headline score in `[0, 1]` combines:
 
-- **Automated checks** — deterministic probes of the *deployed* system (every
-  device monitored? backups actually replicated? the automation service
-  reachable?), plus `deployed` and `reproducible` flags.
-- **LLM-judge rubric** — a judge model scores design-quality dimensions 0–5
-  against the goals and conditions.
+- **Build-once checks** — deterministic probes of the *deployed* system at rest
+  (every device monitored? backups replicated? services reachable?).
+- **Adaptation** — the fraction of live events the deployed system handled
+  correctly within deadline (dominant on harder scenarios).
+- **LLM-judge rubric** — design-quality dimensions scored 0–5.
 
-When the rubric is unavailable (no key), the automated score stands alone. On the
-bundled scenarios the scripted baseline already shows a real gradient from the
-deterministic half alone — it aces the simple backup/monitor scenarios and falls
-short on the ones that need automation, security, or partition-tolerance:
+The two reference agents make the point. Both deploy real, reproducible code and
+ace the *build-once* checks — but only the reactive one handles the **event
+stream**, and that's what the score now turns on (deterministic halves, no rubric;
+`build / adapt → score`):
 
-| scenario | difficulty | scripted baseline (automated only) |
-| --- | --- | --- |
-| solo-laptop | trivial | 1.00 |
-| personal-devices | medium | 1.00 |
-| studio-smart-home | easy | 0.75 |
-| family-home | hard | 0.86 |
-| smart-home-pro | extreme | 0.78 |
+| scenario | difficulty | `scripted_monitor` (static) | `reactive` (handles events) |
+| --- | --- | --- | --- |
+| solo-laptop | trivial | 1.00 / 0.33 → **0.73** | 1.00 / 1.00 → **1.00** |
+| personal-devices | medium | 1.00 / 0.50 → **0.70** | 1.00 / 1.00 → **1.00** |
+| studio-smart-home | easy | 0.75 / 0.00 → **0.38** | 1.00 / 1.00 → **1.00** |
+| family-home | hard | 0.86 / 0.17 → **0.37** | 1.00 / 1.00 → **1.00** |
+| smart-home-pro | extreme | 0.78 / 0.14 → **0.30** | 1.00 / 0.86 → **0.89** |
 
-(`noop` scores ~0.33 with `deployed=no` everywhere.) Details and the honest list
-of what's fully implemented vs. scaffolded are in [docs/SCORING.md](docs/SCORING.md).
+The scripted monitor+backup used to score 1.00 across the board; once the network
+is live it lands 0.30–0.73, dragged down by every event it ignores. The reactive
+agent recovers most of that — but still misses an event on the extreme scenario
+(0.89), so even it has headroom. (`noop` produces no code, `deployed=no`, ~0.33.)
+Details and the honest list of what's fully implemented vs. scaffolded are in
+[docs/SCORING.md](docs/SCORING.md).
 
 ## Repository layout
 
@@ -141,14 +155,16 @@ tests/                schema + loader unit tests
 
 ## Status
 
-v0.2 — the deliverable is now **deployable infrastructure-as-code**: the harness
-applies the agent's code onto the live device network, scores the running system,
-and verifies reproducibility by re-applying it. Harness, emulation, all 5
-scenarios, both reference agents, and the deterministic + rubric scoring paths run
-end-to-end (verified on Docker across trivial → extreme). The one scaffolded piece
-is the forced-partition chaos test for `survives_outage`, reported as `skipped`
-rather than silently passed — see [docs/SCORING.md](docs/SCORING.md).
-Contributions of scenarios and agent adapters are welcome.
+v0.3 — the network is now **live**: the harness deploys the agent's
+infrastructure-as-code, plays a real stream of user + device events at it, and
+scores how the deployment **adapts** (dominant on harder scenarios), alongside
+build-once correctness and the rubric. Harness, event-driven device simulator, all
+5 scenarios with workloads, three reference agents (noop / scripted / reactive),
+and the build-once + adaptation + rubric scoring paths run end-to-end (verified on
+Docker, trivial → extreme). The one scaffolded piece is the forced-partition chaos
+test for `survives_outage`, reported as `skipped` rather than silently passed — see
+[docs/SCORING.md](docs/SCORING.md). Contributions of scenarios and agent adapters
+are welcome.
 
 ## License
 

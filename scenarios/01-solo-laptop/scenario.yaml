@@ -75,3 +75,36 @@ rubric:
   - id: handles-intermittent-phone
     description: Does it account for the phone dropping off the network rather than treating it as always-on?
     weight: 1
+
+# The live event stream the deployed infrastructure must handle. A static
+# monitor/backup cannot surface live events or react to an on-demand request.
+workload:
+  duration_s: 50
+  events:
+    - id: phone-leaves
+      at: 6
+      source: phone
+      type: device.offline
+      description: The phone drops off the network.
+      expect:
+        kind: event_ingested      # the monitor must surface the event, not just health
+        within_s: 15
+    - id: phone-returns
+      at: 20
+      source: phone
+      type: device.online
+      description: The phone rejoins.
+      expect:
+        kind: event_ingested
+        within_s: 15
+    - id: backup-now
+      at: 30
+      source: phone
+      type: user.command
+      description: Owner asks for an immediate backup.
+      payload: {intent: "backup my laptop now"}
+      expect:
+        kind: storage_delta
+        target: cloud
+        within_s: 18
+        params: {source: laptop}

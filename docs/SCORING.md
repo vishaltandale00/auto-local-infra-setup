@@ -6,14 +6,63 @@ The agent writes infrastructure-as-code into `deploy/`; the harness applies it
 onto the device network; the checks and rubric then look at what's actually
 running.
 
-A scenario's headline score is in `[0, 1]` and combines two halves:
+A scenario's headline score is in `[0, 1]`. There are three components:
+
+- **build-once checks** — deterministic probes of the deployed system at rest
+  (every device monitored? backups replicated? the right services reachable?).
+- **adaptation** — how the deployed system handled the *live event stream*: the
+  fraction of scored events it responded to correctly within their deadline.
+- **rubric** — the LLM judge's design-quality score.
+
+They combine as:
 
 ```
-score = 0.5 * automated + 0.5 * rubric        (when the rubric is available)
-score = automated                             (when it isn't)
+operational = (1 - a) * build_once + a * adaptation      (a from the table below)
+score       = 0.5 * operational + 0.5 * rubric            (when the rubric runs)
+score       = operational                                 (when it doesn't)
 ```
 
-The split is in `localinfrabench/report.py` (`AUTOMATED_WEIGHT` / `RUBRIC_WEIGHT`).
+`a` is the **adaptation share** — made *dominant* as scenarios get harder, because
+a network that throws more at the infrastructure should be judged mostly on how it
+copes, not on setup (`localinfrabench/report.py`, `_ADAPTATION_SHARE`):
+
+| difficulty | adaptation share `a` |
+| --- | --- |
+| trivial | 0.40 |
+| easy | 0.50 |
+| medium | 0.60 |
+| hard | 0.70 |
+| extreme | 0.75 |
+
+If a scenario has no workload, build-once stands alone (`a` is not applied).
+
+## Adaptation — handling the live event stream
+
+This is the part that stops a fixed recipe from scoring perfectly. After the AI's
+code is deployed, the harness **plays the scenario's workload** (`localinfrabench/
+workload.py`): a timeline of events from the user (commands) and the devices
+(motion, presence changes, reading spikes, …), injected in real time onto the live
+network. The AI's *deployed* infrastructure — the AI itself is gone — is scored on
+whether it reacted correctly in time. Each scored event declares an expectation:
+
+| expectation kind | passes when… | read back from |
+| --- | --- | --- |
+| `device_command` | the infra issued a matching command to the target device within the deadline | target device `/commands` (timestamped) |
+| `storage_delta` | the infra replicated the right data to the target within the deadline | target device `/storage` (timestamped) |
+| `state_converges` | the target device's telemetry reached the target value (e.g. thermostat back to setpoint) | target device `/state` |
+| `event_ingested` | a registered monitor/security service surfaced the event (by id, or source+type) | the AI's registered service |
+
+`device_command` and `storage_delta` are the precise ones — they match the
+recorded timestamp against the event's injection time, so a *reaction* is required,
+not a coincidence. `event_ingested` and `state_converges` are checked at end-of-run
+(deadline approximated). The adaptation sub-score is the weighted fraction of
+scored events handled.
+
+**Why a static solution scores ~0 here:** a monitor that lists device health never
+surfaces the *event* (so `event_ingested` fails), and an agent that built no
+controller issues no commands (so `device_command` / `state_converges` fail). The
+reference `scripted_monitor_agent` scores adaptation ≈ 0; the `reactive_agent`,
+whose deployed controller polls `/events` and reacts, scores it ≈ 1.
 
 Two binary signals sit alongside the score in every report:
 

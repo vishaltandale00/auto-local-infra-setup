@@ -15,8 +15,9 @@ is the source of truth; this document explains it.
 | `devices` | list | ≥ 1 device (see below) |
 | `network` | object | conditions (see below) |
 | `goals` | list | ≥ 1 goal |
-| `checks` | list | deterministic assertions |
+| `checks` | list | deterministic build-once assertions |
 | `rubric` | list | LLM-judge dimensions |
+| `workload` | object | the live event stream the deployed infra must handle |
 
 ## Device
 
@@ -114,3 +115,51 @@ See [WRITING_SCENARIOS.md](WRITING_SCENARIOS.md) for guidance on choosing checks
 
 Each dimension is scored 0–5 by the judge against the goals, conditions, and what
 the AI actually built. Weights set the relative importance.
+
+## Workload — the live event stream
+
+The workload is what makes the benchmark measure **adaptation** rather than
+one-time setup. It's a timeline of events the harness injects in real time after
+the AI's infrastructure is deployed; the deployed system is scored on its response.
+
+```yaml
+workload:
+  duration_s: 50
+  events:
+    - id: owner-leaves          # unique id
+      at: 6                     # seconds after the workload starts
+      source: phone             # device id, or "user"; presence is observed via a hub
+      type: presence.leave      # see event types below
+      description: Owner leaves — lights should go off.
+      payload: {}               # free-form (e.g. {intent: "backup now"} for user.command)
+      expect:                   # omit for pure background activity
+        kind: device_command    # how correct handling is verified
+        target: bulb-living     # device the response acts on
+        within_s: 10            # deadline after the event fires
+        weight: 1.0
+        params: {command: "off"}   # kind-specific matcher
+```
+
+**Event types**: `user.command`, `motion.detected`, `presence.leave`,
+`presence.join`, `reading.spike`, `storage.fill`, `battery.low`,
+`device.offline`, `device.online`.
+
+**Expectation kinds** and their `params` (see [SCORING.md](SCORING.md) for how
+each is read back):
+
+| kind | params | passes when |
+| --- | --- | --- |
+| `device_command` | `command`, `value`, `field` (any subset) | a matching command lands on `target` within `within_s` |
+| `storage_delta` | `source` (origin device) | a blob from `source` lands on `target` within `within_s` |
+| `state_converges` | `field`, `value`, `tolerance` | `target`'s telemetry `field` reaches `value`±`tolerance` |
+| `event_ingested` | — | a registered monitor/security service surfaces the event |
+
+**Delivery rules** (handled by the harness, not authored): presence and
+offline/online events are *centrally observed* — they're injected onto an
+always-on hub, not the device they're about (you can't poll a phone that just
+left). `source: user` events arrive through a control-surface device. Motion,
+readings, and storage events are emitted by their own device.
+
+Events with no `expect` are background activity (they still fire and can be
+ingested). An event whose `source` or `expect.target` names an unknown device
+fails validation.

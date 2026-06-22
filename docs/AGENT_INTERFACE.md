@@ -44,6 +44,12 @@ class AgentContext:
     mqtt: str | None             # "host:port" of the shared broker, if any
 ```
 
+The network is **live**: after you deploy, the harness plays a stream of events
+(user commands, motion, presence changes, reading spikes) and scores whether your
+deployed services react in time (see the Adaptation section in
+[SCORING.md](SCORING.md)). Your infrastructure should poll each device's `/events`
+and respond via `/command` and `/storage`.
+
 Each `DeviceHandle` carries `id`, `name`, `type`, `capabilities`, `tags`, and two
 addresses for the device's control API:
 
@@ -51,6 +57,16 @@ addresses for the device's control API:
   agent does directly.
 - `internal_endpoint` — in-network (e.g. `http://laptop:8080`), what your
   **deployed** services use to reach the device by hostname.
+
+The device control API (same on every device):
+
+| method | path | purpose |
+| --- | --- | --- |
+| GET | `/meta` `/health` `/state` `/storage` | profile, reachability, telemetry, stored blobs |
+| GET | `/events` | the device's event log — **poll this** to see what's happening |
+| GET | `/commands` | commands issued to the device (also how the scorer checks you reacted) |
+| POST | `/command` | issue a command, e.g. `{"command":"off"}`, `{"command":"setpoint","value":21.5}` |
+| POST | `/storage` | store/replicate a blob `{"key","origin","size"}` |
 
 `ctx.to_brief()` returns a JSON-serializable version of all of this (handy for
 prompting an LLM-based agent).
@@ -142,6 +158,11 @@ The contract is intentionally thin so you can adapt any agent:
   its compose/scripts to `deploy/`; the harness applies them.
 - **A human baseline**: implement `run` to pause, let a person author the IaC in
   `deploy/`, then return.
+
+Two reference agents bracket the range: `scripted_monitor_agent` builds static
+monitoring + backup (handles the event stream poorly — adaptation ≈ 0), and
+`reactive_agent` deploys a controller that polls `/events` and reacts (adaptation
+≈ 1). Read `baselines/reactive_agent.py` for the reference reaction loop.
 
 The harness — not your agent — runs `docker compose up` on `deploy/`, so the
 agent doesn't need Docker access itself; it just has to produce correct code.

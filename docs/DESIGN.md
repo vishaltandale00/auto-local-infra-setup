@@ -17,6 +17,10 @@ The hard part is deliberately *not* any single device. It's:
 3. **Open-endedness** — there's no single correct artifact. Many shapes of
    monitoring/backup/automation/security could be right; what matters is whether
    the result serves the goals under the conditions.
+4. **Adaptation** — the network is *live*. After the AI builds, the user issues
+   commands and devices report motion, presence, and spikes. Infrastructure that
+   is correct at rest but ignores the event stream is not actually doing the job.
+   This is the axis that separates building a system from leaving a tidy snapshot.
 
 ## Four design decisions
 
@@ -43,7 +47,9 @@ Harness (localinfrabench/)
   schema.py     pydantic models; one source of truth
   compose.py    Scenario -> docker-compose (one device-sim container per device)
   network.py    bring devices up/down; apply/destroy the agent's IaC stack; probe
+  workload.py   play the scenario's event timeline against the live network
   agent.py      the AgentContext brief (goals, device handles, deploy_dir) + contract
+  scoring/      automated.py (build-once) + adaptation.py (event stream) + rubric.py
   scoring/      automated.py (checks) + rubric.py (LLM judge)
   report.py     combine into per-scenario + aggregate scores
   cli.py        list / validate / render / up / down / run / score
@@ -64,11 +70,14 @@ Device simulator (devices/base/)
    into `deploy/` (plus human-readable notes).
 4. **Apply** the agent's code: `docker compose up` its stack, joined to the device
    network, so its services run as real containers next to the devices.
-5. **Score**: run deterministic checks against the *running deployed system* +
-   workspace, then (if configured) the LLM-judge rubric.
-6. **Verify reproducibility** (optional): destroy the agent's stack, re-apply its
-   code, re-run the checks, and confirm the state returns.
-7. **Tear down** (agent stack first, then devices) and write the report.
+5. **Play the workload**: inject the scenario's event timeline (user commands,
+   motion, presence, spikes) onto the live network in real time, and score whether
+   the deployed infrastructure responded correctly within each event's deadline.
+6. **Score**: build-once checks + adaptation + (if configured) the LLM-judge
+   rubric, with adaptation weighted dominant by difficulty.
+7. **Verify reproducibility** (optional): destroy the agent's stack, re-apply its
+   code, re-run the build-once checks, and confirm the state returns.
+8. **Tear down** (agent stack first, then devices) and write the report.
 
 ## Design principles
 

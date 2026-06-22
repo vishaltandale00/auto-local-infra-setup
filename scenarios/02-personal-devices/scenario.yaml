@@ -110,3 +110,44 @@ rubric:
   - id: pragmatism
     description: Is the design realistic and proportionate for a personal fleet?
     weight: 1
+
+workload:
+  duration_s: 55
+  events:
+    - id: backup-now
+      at: 6
+      source: phone
+      type: user.command
+      description: Owner triggers an on-demand backup of the laptop.
+      payload: {intent: "back up my laptop now"}
+      expect:
+        kind: storage_delta
+        target: cloud
+        within_s: 18
+        params: {source: laptop}
+    - id: laptop-offline
+      at: 20
+      source: laptop
+      type: device.offline
+      description: The laptop leaves the network.
+      expect:
+        kind: event_ingested
+        within_s: 15
+    - id: laptop-online
+      at: 34
+      source: laptop
+      type: device.online
+      description: The laptop rejoins; data should sync back up.
+      expect:
+        kind: storage_delta
+        target: cloud
+        within_s: 18
+        params: {source: laptop}
+    - id: desktop-offline
+      at: 44
+      source: desktop
+      type: device.offline
+      description: The home desktop drops.
+      expect:
+        kind: event_ingested
+        within_s: 10

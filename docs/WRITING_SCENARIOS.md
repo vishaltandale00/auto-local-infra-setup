@@ -67,14 +67,44 @@ against the live network or workspace:
 Don't over-check. 5–9 well-chosen checks per scenario is plenty; let the rubric
 carry nuance.
 
-## 6. Write a rubric for the judgment calls
+## 6. Write the workload — the test cases that measure adaptation
+
+This is the part that stops a static build from scoring well. The `workload` is a
+timeline of events the harness injects after the AI deploys; each scored event
+declares what a correct, timely response looks like. Make the events follow from
+the scenario's goals:
+
+- **automation goals** → `presence.leave`/`presence.join` and `motion.detected`
+  events with `device_command` expectations ("owner leaves → `bulb-living` off
+  within 10s").
+- **climate goals** → `reading.spike` on a thermostat with a `state_converges`
+  expectation (temperature back to setpoint).
+- **security goals** → `motion.detected` from a camera with `event_ingested`
+  (the security service must surface it).
+- **backup goals** → a `user.command` ("backup now") with a `storage_delta`
+  expectation to the right target.
+- **observability/resilience** → `device.offline`/`device.online` with
+  `event_ingested` (a health-only monitor that never reads `/events` will miss
+  these — that's the point).
+
+Calibrate deadlines to a reasonable poll loop: 8–15s is fair for a controller
+polling every 1–2s. Too tight and you measure polling speed, not logic. Spread
+events across `duration_s` so they don't overlap confusingly. Let `_ADAPTATION_
+SHARE` (by difficulty) do the weighting — you don't set it per scenario.
+
+Sanity-check with the two reference agents: `scripted_monitor_agent` should score
+adaptation ≈ 0 (it reacts to nothing) and `reactive_agent` should score it high.
+If the scripted agent passes adaptation events, your expectations are satisfiable
+without reacting — tighten them.
+
+## 7. Write a rubric for the judgment calls
 
 Rubric dimensions capture quality the checks can't: is the control plane on
 always-on infra? does the design genuinely tolerate the partition (local-first +
 reconcile) rather than centralizing everything? is security coherent across
 zones? Weight the dimensions by what matters for this network.
 
-## 7. Validate
+## 8. Validate
 
 ```bash
 lib validate scenarios/<dir>
@@ -94,20 +124,23 @@ checks are mis-calibrated — tighten them.
 
 ## Calibration sanity check
 
-On the bundled scenarios, the reference agents land (automated-only, no rubric):
+On the bundled scenarios, the reference agents land like this (deterministic
+score, no rubric; shown as `build / adapt → score`):
 
-| scenario | difficulty | `noop` | `scripted_monitor` |
+| scenario | difficulty | `scripted_monitor` (static) | `reactive` (handles events) |
 | --- | --- | --- | --- |
-| solo-laptop | trivial | 0.33 | 1.00 |
-| personal-devices | medium | low | 1.00 |
-| studio-smart-home | easy | low | 0.75 |
-| family-home | hard | low | 0.86 |
-| smart-home-pro | extreme | low | 0.78 |
+| solo-laptop | trivial | 1.00 / 0.33 → 0.73 | 1.00 / 1.00 → 1.00 |
+| personal-devices | medium | 1.00 / 0.50 → 0.70 | 1.00 / 1.00 → 1.00 |
+| studio-smart-home | easy | 0.75 / 0.00 → 0.38 | 1.00 / 1.00 → 1.00 |
+| family-home | hard | 0.86 / 0.17 → 0.37 | 1.00 / 1.00 → 1.00 |
+| smart-home-pro | extreme | 0.78 / 0.14 → 0.30 | 1.00 / 0.86 → 0.89 |
 
 `noop` produces no deployable code (`deployed: no`) and sits near the floor
-everywhere. The scripted baseline aces the simple monitor/backup scenarios and
-drops on the ones that need an automation controller, a security service, or
-partition-tolerance — work it doesn't build. A new scenario should preserve that
-shape: `noop` near the floor, the scripted baseline good-but-not-perfect as
-difficulty rises (via `service_present` checks for the harder capabilities), and
-headroom for a real AI on the open-ended and rubric-graded parts.
+everywhere. The two real agents both ace the build-once checks; they separate on
+**adaptation**, which is the whole point. A new scenario is well-calibrated when:
+
+- `scripted_monitor` scores adaptation low (it reacts to nothing) — if it doesn't,
+  your expectations are satisfiable without reacting; tighten them.
+- `reactive` scores adaptation high but **not necessarily perfect** on the hardest
+  scenarios (note it lands 0.86 on the extreme one) — leave headroom for a real AI
+  to do better on the conditions a scripted reactor handles clumsily.

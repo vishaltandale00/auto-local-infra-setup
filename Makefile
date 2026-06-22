@@ -12,7 +12,11 @@ help:
 	@echo "  make test           run the unit tests"
 	@echo
 	@echo "Run a scenario end-to-end (needs Docker + the device image):"
-	@echo "  lib run 04-family-home --agent baselines.scripted_monitor_agent:ScriptedMonitorAgent"
+	@echo "  lib run 03-studio-smart-home --agent baselines.reactive_agent:ReactiveAgent"
+	@echo
+	@echo "Compare a static vs a reactive build (see the adaptation score move):"
+	@echo "  lib run 03-studio-smart-home --agent baselines.scripted_monitor_agent:ScriptedMonitorAgent"
+	@echo "  lib run 03-studio-smart-home --agent baselines.reactive_agent:ReactiveAgent"
 
 install:
 	$(PY) -m pip install -e ".[dev]"

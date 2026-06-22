@@ -207,3 +207,67 @@ rubric:
   - id: scalability
     description: Would the design hold up if the family added more devices?
     weight: 1
+
+# A busy house generates a steady event stream: presence, motion, security,
+# an on-demand backup, and a climate spike. The deployed control plane is scored
+# on handling all of it in real time.
+workload:
+  duration_s: 70
+  events:
+    - id: parent-leaves
+      at: 6
+      source: phone-1
+      type: presence.leave
+      description: A parent leaves; living room light should go off.
+      expect:
+        kind: device_command
+        target: bulb-living
+        within_s: 10
+        params: {command: "off"}
+    - id: hallway-motion
+      at: 16
+      source: sensor-motion
+      type: motion.detected
+      description: Motion in the hallway; lights should come on.
+      expect:
+        kind: device_command
+        target: bulb-living
+        within_s: 8
+        params: {command: "on"}
+    - id: front-door-motion
+      at: 26
+      source: cam-front
+      type: motion.detected
+      description: Front door camera sees motion; security must record it.
+      expect:
+        kind: event_ingested
+        within_s: 10
+    - id: backup-now
+      at: 36
+      source: phone-1
+      type: user.command
+      description: Family triggers a backup of the desktop.
+      payload: {intent: "back up the family desktop now"}
+      expect:
+        kind: storage_delta
+        target: nas
+        within_s: 18
+        params: {source: desktop}
+    - id: upstairs-heat
+      at: 48
+      source: thermostat-up
+      type: reading.spike
+      description: Upstairs thermostat spikes; climate control should correct it.
+      expect:
+        kind: state_converges
+        target: thermostat-up
+        within_s: 14
+        params: {field: temperature_c, value: 21.5, tolerance: 1.0}
+    - id: laptop-drops
+      at: 58
+      source: laptop-mom
+      type: device.offline
+      description: A laptop leaves the network.
+      expect:
+        kind: event_ingested
+        within_s: 10
