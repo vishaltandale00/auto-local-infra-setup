@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -182,6 +183,47 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_chat(args: argparse.Namespace) -> int:
+    """Personal-agent track: play a task stream at an agent and score how it adapts."""
+    from .personal import discover_personal_scenarios, resolve_personal_scenario
+    from .personal.agent import load_personal_agent
+    from .personal.runner import play
+    from .personal.scoring import score_run
+
+    if args.scenario == "list":
+        catalog = discover_personal_scenarios()
+        for sid, path in catalog.items():
+            sc = resolve_personal_scenario(path)
+            n_turns = sum(len(d.turns) for d in sc.days)
+            _print(f"{sid:20s} [{sc.difficulty:7s}] {len(sc.days)} days, {n_turns} turns — {sc.title}")
+        return 0
+
+    sc = resolve_personal_scenario(args.scenario)
+    agent = load_personal_agent(args.agent)
+    run = play(sc, agent)
+    result = score_run(run)
+
+    _print(f"== {sc.id}: {sc.title} ==  agent={agent.name!r}")
+    if args.verbose:
+        for ts in result.turn_scores:
+            dims = "  ".join(f"{d}={'✓' if ok else '✗'}" for d, ok in ts.dims.items())
+            _print(f"  [d{ts.day}] {ts.turn_id:14s} {dims}")
+            for note in ts.notes:
+                _print(f"        - {note}")
+    _print()
+    dims = result.dimension_scores
+    order = ["improvement", "routing", "latency", "quality", "proactivity"]
+    _print("dimension scores:")
+    for d in order:
+        s = dims.get(d)
+        _print(f"  {d:12s} {'n/a' if s is None else f'{s:.2f}'}")
+    _print(f"\noverall: {result.score:.3f}   (overnight jobs: {result.overnight_calls})")
+    if args.json:
+        Path(args.json).write_text(json.dumps(result.to_dict(), indent=2))
+        _print(f"wrote {args.json}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lib", description="Local Infrastructure Benchmark")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -224,6 +266,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--agent-name", default="unknown")
     sp.add_argument("--json", default=None, help="also write a JSON report here")
     sp.set_defaults(func=cmd_score)
+
+    sp = sub.add_parser("chat", help="personal-agent track: score how an agent adapts to a task stream")
+    sp.add_argument("scenario", help="personal scenario id, or 'list'")
+    sp.add_argument("--agent", default="baselines.personal.personal_agent:PersonalAgentBaseline")
+    sp.add_argument("--verbose", "-v", action="store_true", help="per-turn dimension breakdown")
+    sp.add_argument("--json", default=None, help="write a JSON report here")
+    sp.set_defaults(func=cmd_chat)
 
     return p
 

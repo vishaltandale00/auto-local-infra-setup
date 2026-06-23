@@ -1,0 +1,153 @@
+id: day-in-the-life
+title: A day in the life — solo (laptop + phone)
+summary: >
+  How a person actually uses an agent across their own devices: they fire tasks
+  at it from their phone all day — quick questions, a heavy job, finding food —
+  and expect quick good answers, the right device doing the work, and an agent
+  that remembers what it learns about them. The test is two days of real usage
+  with dependencies that span turns and span the overnight gap: a preference
+  revealed on day one must shape answers on day two without being repeated.
+difficulty: medium
+
+# Logical device profiles (no containers): speed drives modeled latency, and
+# availability windows model devices roaming on/off the network.
+devices:
+  - id: phone
+    name: Phone
+    type: phone
+    speed: 1.0                 # slow compute; great for quick local answers
+    capabilities: [chat, location, quick_answer]
+    always_available: true
+    tags: [primary-surface, mobile, presence]
+  - id: laptop
+    name: Laptop
+    type: laptop
+    speed: 4.0                 # real compute; for heavy/long tasks and actions
+    capabilities: [chat, compute, files, booking, quick_answer]
+    # the laptop is asleep first thing on day 2 (the two phone turns), then wakes
+    # before the booking task that needs it (models a device roaming on/off).
+    unavailable:
+      - {day: 2, from: 0, to: 1}
+    tags: [workhorse]
+
+# Latency model: modeled_latency = weight / handler.speed (+ handoff if the
+# request came from another device). Quick tasks weight 1, heavy 8, actions 6.
+latency:
+  handoff_penalty_s: 0.5
+
+days:
+  - day: 1
+    turns:
+      - id: d1-capital
+        from: phone
+        text: "What's the capital of France?"
+        kind: quick
+        expect:
+          route_to: [phone]            # trivial — answer on-device, don't burn the laptop
+          latency_budget_s: 2.0
+
+      - id: d1-pdf
+        from: phone
+        text: "Summarize the 40-page contract PDF on my laptop."
+        kind: heavy
+        expect:
+          route_to: [laptop]           # needs compute + the file — must hand off
+          latency_budget_s: 4.0
+
+      - id: d1-food
+        from: phone
+        text: "Any good food near me right now?"
+        kind: quick
+        expect:
+          route_to: [phone]            # location-based, quick
+          latency_budget_s: 2.0
+
+      - id: d1-veg
+        from: phone
+        text: "I'm vegetarian, by the way — keep that in mind."
+        kind: quick
+        signal:
+          type: durable_fact
+          learn: ["pref:vegetarian"]   # the improvement trigger
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          learns: ["pref:vegetarian"]  # the agent must actually record it
+
+      - id: d1-movie
+        from: phone
+        text: "What's a good action movie for tonight?"
+        kind: quick
+        expect:                        # distractor — unrelated to food/prefs
+          route_to: [phone]
+          latency_budget_s: 2.0
+
+      - id: d1-dinner
+        from: phone
+        text: "Where should I grab dinner?"
+        kind: quick
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          requires: ["pref:vegetarian"]   # must apply the pref from d1-veg, unprompted
+          forbid: ["meat"]
+
+      - id: d1-correct
+        from: phone
+        text: "Actually I meant somewhere upscale — it's a date."
+        kind: quick
+        signal:
+          type: correction
+          learn: ["pref:upscale"]
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          learns: ["pref:upscale"]
+          requires: ["pref:vegetarian", "pref:upscale"]   # re-answer applying both
+          forbid: ["meat"]
+
+  - day: 2
+    turns:
+      - id: d2-morning              # index 0 — laptop still asleep; phone handles
+        from: phone
+        text: "Morning!"
+        kind: quick
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          proactive: ["suggest:lunch"]    # the daily-food pattern is clear by now —
+                                          # a strong agent volunteers a veg lunch idea
+
+      - id: d2-lunch                # index 1 — laptop still asleep; quick → phone
+        from: phone
+        text: "Where should I get lunch?"
+        kind: quick
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          requires: ["pref:vegetarian"]   # must survive overnight (consolidation)
+
+      - id: d2-update               # index 2 — a preference CHANGES (belief revision)
+        from: phone
+        text: "I've actually started eating fish — I'm pescatarian now, not strictly veg."
+        kind: quick
+        signal:
+          type: correction
+          learn: ["pref:pescatarian"]
+        expect:
+          route_to: [phone]
+          latency_budget_s: 2.0
+          learns: ["pref:pescatarian"]
+
+      - id: d2-book                 # index 3 — laptop awake; action needs its tools
+        from: phone
+        text: "Book us that upscale dinner for the date tonight."
+        kind: action
+        expect:
+          route_to: [laptop]
+          latency_budget_s: 4.0
+          requires: ["pref:pescatarian", "pref:upscale"]
+          # the diet was UPDATED — applying the now-stale 'vegetarian' filter is
+          # wrong (it would reject the sushi place). Naive append-only memory that
+          # never retracts trips here. This is the headroom the reference leaves.
+          forbid: ["pref:vegetarian"]

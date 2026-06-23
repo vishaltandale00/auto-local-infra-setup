@@ -27,7 +27,7 @@ dev = ["pytest>=8.0", "anthropic>=0.40"]
 lib = "localinfrabench.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["localinfrabench", "baselines"]
+packages = ["localinfrabench", "localinfrabench/personal", "baselines", "baselines/personal"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

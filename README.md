@@ -142,15 +142,38 @@ agent recovers most of that — but still misses an event on the extreme scenari
 Details and the honest list of what's fully implemented vs. scaffolded are in
 [docs/SCORING.md](docs/SCORING.md).
 
+## Two tracks
+
+The benchmark has two complementary tracks:
+
+- **Infra track** (`lib run`) — build deployable infrastructure-as-code *around* a
+  containerized device network and adapt it to a live event stream. Everything
+  above describes this track.
+- **Personal-agent track** (`lib chat`) — how people actually use agents on their
+  own devices: fire tasks at an agent all day and have it answer well, route to the
+  right device, and **get better at serving you** (learning event-drivenly,
+  in-session and overnight). A logical simulation — no Docker, no API key needed.
+  See [docs/PERSONAL_AGENT_TRACK.md](docs/PERSONAL_AGENT_TRACK.md).
+
+```bash
+lib chat day-in-the-life --agent baselines.personal.personal_agent:PersonalAgentBaseline -v
+```
+
+The reference agents bracket it: a forgetful one (~0.44) vs. one that learns and
+routes (~0.92, deliberately short of perfect — it misses a belief-revision turn
+where a preference changes and naive memory never retracts).
+
 ## Repository layout
 
 ```
-localinfrabench/      the harness (schema, compose, network, scoring, CLI)
-devices/base/         the universal device simulator image
-scenarios/            one directory per scenario (scenario.yaml)
-baselines/            reference agents implementing the contract
-docs/                 design, spec, scoring, agent interface, authoring guide
-tests/                schema + loader unit tests
+localinfrabench/        the infra-track harness (schema, compose, network, scoring, CLI)
+localinfrabench/personal/  the personal-agent track (schema, runner, scoring)
+devices/base/           the universal device simulator image
+scenarios/              infra-track scenarios (scenario.yaml)
+personal_scenarios/     personal-agent-track scenarios (task-stream scripts)
+baselines/              reference agents for both tracks
+docs/                   design, spec, scoring, agent interface, authoring, personal track
+tests/                  unit tests for both tracks
 ```
 
 ## Status
