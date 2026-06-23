@@ -83,7 +83,9 @@ def _resolve_delivery_device(scenario: Scenario, event) -> str:
     - User commands arrive through a control surface the owner uses.
     - Everything else (motion, readings, storage) is emitted by its own device.
     """
-    if event.type.value in _PRESENCE_TYPES:
+    # Presence/offline-online are centrally observed; a user command is received by
+    # the always-on control plane — both must stay readable when the phone roams.
+    if event.type.value in _PRESENCE_TYPES or event.type.value == "user.command":
         return _pick_hub(scenario)
     if event.source == "user":
         for d in scenario.devices:

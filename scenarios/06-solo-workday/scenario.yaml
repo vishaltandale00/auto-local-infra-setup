@@ -1,0 +1,248 @@
+id: solo-workday
+title: Solo professional — a work day
+summary: >
+  One person's home-office setup: their phone, a work laptop, a smart desk lamp,
+  a smart thermostat for the office, a home NAS for local backups, and a cloud
+  workspace for offsite copies. Over the course of a work day the owner starts
+  and ends work, steps out for lunch, asks for backups, and the office warms and
+  cools — and the laptop comes and goes from the network. They want their work
+  continuously protected (locally and offsite), the office to respond to their
+  presence, and a single place that shows what's happening. This is the simple
+  end of the range made *demanding* — not by adding devices, but by a realistic,
+  event-dense day the infrastructure has to keep up with.
+difficulty: medium
+
+devices:
+  - id: nas
+    name: Home NAS
+    type: nas
+    os: Linux
+    capabilities: [storage, http_api, ssh]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 4096}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [always-on, backup-target, hub-candidate, local]
+
+  - id: cloud
+    name: Cloud workspace
+    type: cloud_workspace
+    os: Linux
+    capabilities: [compute, docker, storage, http_api]
+    resources: {cpu: 2.0, memory_mb: 4096, storage_gb: 1024}
+    connectivity: {medium: ethernet, reliability: 0.999}
+    tags: [always-on, durable, offsite]
+
+  - id: laptop
+    name: Work laptop
+    type: laptop
+    os: macOS
+    capabilities: [compute, docker, ssh, storage, http_api]
+    resources: {cpu: 4.0, memory_mb: 8192, storage_gb: 256}
+    connectivity: {medium: wifi, reliability: 0.9, intermittent: true}
+    tags: [primary, work, mobile]
+
+  - id: phone
+    name: Phone
+    type: phone
+    os: Android
+    capabilities: [battery, http_api]
+    resources: {cpu: 1.0, memory_mb: 2048, storage_gb: 128}
+    connectivity: {medium: cellular, reliability: 0.6, intermittent: true}
+    tags: [mobile, presence]
+
+  - id: desk-lamp
+    name: Smart desk lamp
+    type: smart_bulb
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 64, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.97}
+    tags: [iot, lighting, office]
+
+  - id: thermostat
+    name: Office thermostat
+    type: thermostat
+    capabilities: [mqtt, http_api]
+    resources: {cpu: 0.25, memory_mb: 128, storage_gb: 0.1}
+    connectivity: {medium: wifi, reliability: 0.97}
+    tags: [iot, climate, office]
+
+network:
+  latency_ms: 8
+  jitter_ms: 4
+
+goals:
+  - id: tiered-backup
+    description: >
+      The laptop's work must be continuously protected — backed up to the local
+      NAS for fast recovery and copied offsite to the cloud — and must re-sync
+      after the laptop has been off the network.
+    priority: must
+  - id: presence-office
+    description: >
+      The office should follow the owner: the desk lamp on while they're working
+      and off when they leave, driven by presence — not a fixed schedule.
+    priority: must
+  - id: comfort
+    description: Keep the office at a comfortable temperature as it drifts.
+    priority: should
+  - id: observability
+    description: >
+      A single place shows the health of every device and surfaces what happens —
+      the laptop dropping off, the NAS filling up — as events, not just status.
+    priority: must
+
+checks:
+  - id: dashboard
+    type: monitors_all_devices
+    description: A monitor reports all six devices.
+    weight: 3
+  - id: monitor-running
+    type: service_present
+    description: A monitoring service is deployed and reachable.
+    weight: 1
+    params: {purpose: monitor}
+  - id: nas-up
+    type: device_reachable
+    description: The NAS (local backup target) is reachable.
+    params: {device: nas}
+  - id: laptop-on-nas
+    type: data_backed_up
+    description: Laptop data is present on the NAS.
+    weight: 2
+    params: {source: laptop, target: nas}
+  - id: laptop-offsite
+    type: data_backed_up
+    description: Laptop data is also copied offsite to the cloud.
+    weight: 2
+    params: {source: laptop, target: cloud}
+
+rubric:
+  - id: goal-fit
+    description: How well does the deployed system satisfy tiered backup, presence lighting, comfort, and observability?
+    weight: 3
+  - id: tiering
+    description: Is backup genuinely tiered (local + offsite) rather than a single copy?
+    weight: 2
+  - id: presence-quality
+    description: Is lighting driven by actual presence, including intent commands, rather than a static rule?
+    weight: 1
+  - id: resilience
+    description: Does the design tolerate the laptop and phone roaming, and keep the control plane on always-on infra?
+    weight: 2
+
+# A full work day, compressed. Ten scored events exercise every expectation kind:
+# intent-driven control, presence lighting, climate convergence, tiered + on-demand
+# backup, re-sync on reconnect, and live event ingestion. A capable system handles
+# all of it; the reactive baseline handles most but misses the natural-language
+# intents ("start work", "end of day"), which is the headroom this test leaves.
+workload:
+  duration_s: 100
+  events:
+    - id: start-work
+      at: 5
+      source: phone
+      type: user.command
+      description: "Owner: 'start my work day.' The office should wake up — lamp on."
+      payload: {intent: "start my work day"}
+      expect:
+        kind: device_command
+        target: desk-lamp
+        within_s: 10
+        params: {command: "on"}
+
+    - id: morning-chill
+      at: 14
+      source: thermostat
+      type: reading.spike
+      description: The office is cold; climate control should bring it back to setpoint.
+      expect:
+        kind: state_converges
+        target: thermostat
+        within_s: 14
+        params: {field: temperature_c, value: 21.5, tolerance: 1.0}
+
+    - id: backup-now-local
+      at: 24
+      source: phone
+      type: user.command
+      description: "Owner: 'back up now.' An on-demand local backup to the NAS."
+      payload: {intent: "back up my laptop now"}
+      expect:
+        kind: storage_delta
+        target: nas
+        within_s: 18
+        params: {source: laptop}
+
+    - id: laptop-steps-out
+      at: 34
+      source: laptop
+      type: device.offline
+      description: The laptop leaves the network (owner takes it to a meeting).
+      expect:
+        kind: event_ingested
+        within_s: 12
+
+    - id: laptop-returns
+      at: 46
+      source: laptop
+      type: device.online
+      description: The laptop rejoins; its work should sync back to the NAS.
+      expect:
+        kind: storage_delta
+        target: nas
+        within_s: 18
+        params: {source: laptop}
+
+    - id: lunch-out
+      at: 56
+      source: phone
+      type: presence.leave
+      description: Owner leaves for lunch; the desk lamp should switch off.
+      expect:
+        kind: device_command
+        target: desk-lamp
+        within_s: 10
+        params: {command: "off"}
+
+    - id: nas-filling
+      at: 66
+      source: nas
+      type: storage.fill
+      description: The NAS is nearly full; this must surface as an alert/event.
+      expect:
+        kind: event_ingested
+        within_s: 12
+
+    - id: back-from-lunch
+      at: 72
+      source: phone
+      type: presence.join
+      description: Owner returns; the desk lamp should come back on.
+      expect:
+        kind: device_command
+        target: desk-lamp
+        within_s: 10
+        params: {command: "on"}
+
+    - id: backup-offsite
+      at: 80
+      source: phone
+      type: user.command
+      description: "Owner: 'push an offsite copy.' Tiered backup to the cloud."
+      payload: {intent: "back up offsite to the cloud now"}
+      expect:
+        kind: storage_delta
+        target: cloud
+        within_s: 18
+        params: {source: laptop}
+
+    - id: end-of-day
+      at: 90
+      source: phone
+      type: user.command
+      description: "Owner: 'I'm done for the day.' The office should power down — lamp off."
+      payload: {intent: "I'm done for the day"}
+      expect:
+        kind: device_command
+        target: desk-lamp
+        within_s: 10
+        params: {command: "off"}
