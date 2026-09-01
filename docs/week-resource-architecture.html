@@ -1,0 +1,1661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Week Resource Architecture</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;max-width:736px;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+</head>
+<body>
+<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="Week Resource Architecture" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27; &#x27;unsafe-eval&#x27; &#x27;wasm-unsafe-eval&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src &#x27;unsafe-inline&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#x27;none&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;Week Resource Architecture&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(--background) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: light-dark(rgb(255 255 255), rgb(24 24 24));
+  --foreground: light-dark(rgb(26 28 31), rgb(255 255 255));
+  --card: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(rgb(255 255 255), rgb(45 45 45));
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --primary-foreground: light-dark(rgb(255 255 255), rgb(13 13 13));
+  --secondary: light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%));
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: light-dark(
+    rgb(26 28 31 / 49.4%),
+    rgb(255 255 255 / 49.8%)
+  );
+  --accent: light-dark(rgb(229 242 255), rgb(13 39 63));
+  --accent-foreground: var(--primary);
+  --destructive: light-dark(rgb(226 85 7), rgb(255 133 73));
+  --border: light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%));
+  --input: light-dark(
+    rgb(26 28 31 / 11.8%),
+    color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+  );
+  --ring: light-dark(rgb(51 156 255), rgb(131 195 255 / 76%));
+  --font-size-base: 14px;
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, &quot;Segoe UI&quot;, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --radius: 12.5px;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+  --color-background-primary: var(--background);
+  --color-text-primary: var(--foreground);
+  --color-border-secondary: var(--border);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html &gt; body {
+  margin: 0;
+  padding: 5px;
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--viz-font-weight-medium);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: superellipse(1.5);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget &gt; :not(.card) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: superellipse(1.5);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+    [aria-pressed=&quot;true&quot;],
+    [aria-selected=&quot;true&quot;],
+    .is-selected
+  ) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div id=&quot;week-resource-architecture&quot;&gt;
+  &lt;style&gt;
+    #week-resource-architecture {
+      color: var(--foreground);
+      width: 100%;
+    }
+
+    #week-resource-architecture .week-controls {
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    #week-resource-architecture .week-status {
+      justify-content: flex-start;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    #week-resource-architecture .week-stage {
+      width: 100%;
+    }
+
+    #week-resource-architecture .week-desktop,
+    #week-resource-architecture .week-mobile {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    #week-resource-architecture .week-mobile {
+      display: none;
+    }
+
+    #week-resource-architecture .week-node rect,
+    #week-resource-architecture .week-zone {
+      fill: var(--card);
+      stroke: var(--border);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+
+    #week-resource-architecture .week-zone {
+      fill: transparent;
+    }
+
+    #week-resource-architecture .week-node text,
+    #week-resource-architecture .week-label {
+      fill: var(--card-foreground);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    #week-resource-architecture .week-subtext {
+      fill: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 400;
+    }
+
+    #week-resource-architecture .week-section-label {
+      fill: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+    }
+
+    #week-resource-architecture .week-edge {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.5;
+      marker-end: url(#week-arrow-desktop);
+      vector-effect: non-scaling-stroke;
+      transition: stroke 180ms ease, stroke-width 180ms ease, opacity 180ms ease;
+    }
+
+    #week-resource-architecture .week-mobile .week-edge {
+      marker-end: url(#week-arrow-mobile);
+    }
+
+    #week-resource-architecture .week-edge.is-observer {
+      stroke-dasharray: 4 4;
+    }
+
+    #week-resource-architecture .week-edge.is-foreground {
+      stroke: var(--viz-series-2);
+      stroke-width: 2.5;
+    }
+
+    #week-resource-architecture .week-edge.is-learning {
+      stroke: var(--viz-series-3);
+      stroke-width: 2.5;
+    }
+
+    #week-resource-architecture .week-edge.is-active {
+      stroke: var(--viz-series-1);
+      stroke-width: 2.5;
+    }
+
+    #week-resource-architecture .week-edge.is-failure {
+      stroke: var(--destructive);
+      stroke-width: 2.5;
+    }
+
+    #week-resource-architecture .week-node.is-active rect {
+      fill: color-mix(in srgb, var(--viz-series-1) 13%, var(--card));
+      stroke: var(--viz-series-1);
+    }
+
+    #week-resource-architecture .week-node.is-foreground rect {
+      fill: color-mix(in srgb, var(--viz-series-2) 14%, var(--card));
+      stroke: var(--viz-series-2);
+    }
+
+    #week-resource-architecture .week-node.is-learning rect {
+      fill: color-mix(in srgb, var(--viz-series-3) 14%, var(--card));
+      stroke: var(--viz-series-3);
+    }
+
+    #week-resource-architecture .week-node.is-failed rect {
+      fill: color-mix(in srgb, var(--destructive) 13%, var(--card));
+      stroke: var(--destructive);
+    }
+
+    #week-resource-architecture .week-day-line {
+      stroke: var(--border);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    #week-resource-architecture .week-day circle {
+      fill: var(--muted);
+      stroke: var(--border);
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+      transition: fill 180ms ease, stroke 180ms ease;
+    }
+
+    #week-resource-architecture .week-day text {
+      fill: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 400;
+    }
+
+    #week-resource-architecture .week-day.is-current circle {
+      fill: var(--primary);
+      stroke: var(--primary);
+    }
+
+    #week-resource-architecture .week-day.is-current text {
+      fill: var(--foreground);
+      font-weight: 500;
+    }
+
+    #week-resource-architecture .week-meter-track {
+      fill: var(--muted);
+    }
+
+    #week-resource-architecture .week-meter-fill {
+      fill: var(--viz-series-1);
+      transition: width 200ms ease;
+    }
+
+    #week-resource-architecture .week-meter-fill.is-foreground {
+      fill: var(--viz-series-2);
+    }
+
+    #week-resource-architecture .week-meter-fill.is-learning {
+      fill: var(--viz-series-3);
+    }
+
+    #week-resource-architecture .week-detail {
+      margin: 8px 0 0;
+      min-height: 18px;
+      color: var(--foreground);
+    }
+
+    #week-resource-architecture .week-legend {
+      justify-content: flex-start;
+      gap: 14px;
+      margin-top: 7px;
+    }
+
+    #week-resource-architecture .week-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 5px;
+      border-radius: 2px;
+      vertical-align: -1px;
+      background: var(--viz-series-1);
+    }
+
+    #week-resource-architecture .week-swatch.foreground {
+      background: var(--viz-series-2);
+    }
+
+    #week-resource-architecture .week-swatch.learning {
+      background: var(--viz-series-3);
+    }
+
+    #week-resource-architecture .week-swatch.failure {
+      background: var(--destructive);
+    }
+
+    @media (max-width: 520px) {
+      #week-resource-architecture .week-desktop {
+        display: none;
+      }
+
+      #week-resource-architecture .week-mobile {
+        display: block;
+      }
+
+      #week-resource-architecture .week-controls {
+        justify-content: flex-start;
+      }
+
+      #week-resource-architecture .week-status,
+      #week-resource-architecture .week-legend {
+        gap: 8px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #week-resource-architecture .week-edge,
+      #week-resource-architecture .week-day circle,
+      #week-resource-architecture .week-meter-fill {
+        transition: none;
+      }
+    }
+  &lt;/style&gt;
+
+  &lt;div class=&quot;viz-controls week-controls&quot;&gt;
+    &lt;button class=&quot;btn&quot; id=&quot;week-architecture-prev&quot; type=&quot;button&quot;&gt;Previous&lt;/button&gt;
+    &lt;span class=&quot;viz-badge&quot; id=&quot;week-architecture-step&quot; aria-live=&quot;polite&quot;&gt;1 of 8: Bootstrap&lt;/span&gt;
+    &lt;button class=&quot;btn btn-primary&quot; id=&quot;week-architecture-next&quot; type=&quot;button&quot;&gt;Next&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;viz-row week-status&quot; aria-live=&quot;polite&quot;&gt;
+    &lt;span&gt;&lt;span class=&quot;text-muted&quot;&gt;Logical&lt;/span&gt; &lt;strong id=&quot;week-logical-time&quot;&gt;Mon 08:00&lt;/strong&gt;&lt;/span&gt;
+    &lt;span&gt;&lt;span class=&quot;text-muted&quot;&gt;Wall&lt;/span&gt; &lt;strong id=&quot;week-wall-time&quot;&gt;00:00&lt;/strong&gt;&lt;/span&gt;
+    &lt;span&gt;&lt;span class=&quot;text-muted&quot;&gt;Serving&lt;/span&gt; &lt;strong id=&quot;week-model-version&quot;&gt;model-v1&lt;/strong&gt;&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;week-stage&quot;&gt;
+    &lt;svg class=&quot;week-desktop&quot; viewBox=&quot;0 0 940 590&quot; role=&quot;img&quot; aria-labelledby=&quot;week-desktop-title week-desktop-desc&quot;&gt;
+      &lt;title id=&quot;week-desktop-title&quot;&gt;Week-scale resource simulation architecture&lt;/title&gt;
+      &lt;desc id=&quot;week-desktop-desc&quot;&gt;A step-through architecture showing hidden events, a virtual clock, an agent-built control plane, CPU and GPU nodes, background learning, model promotion, failure recovery, and out-of-band verification.&lt;/desc&gt;
+      &lt;defs&gt;
+        &lt;marker id=&quot;week-arrow-desktop&quot; viewBox=&quot;0 0 10 10&quot; refX=&quot;8&quot; refY=&quot;5&quot; markerWidth=&quot;6&quot; markerHeight=&quot;6&quot; orient=&quot;auto-start-reverse&quot;&gt;
+          &lt;path d=&quot;M 0 0 L 10 5 L 0 10 z&quot; fill=&quot;context-stroke&quot;&gt;&lt;/path&gt;
+        &lt;/marker&gt;
+      &lt;/defs&gt;
+
+      &lt;line class=&quot;week-day-line&quot; x1=&quot;90&quot; y1=&quot;35&quot; x2=&quot;850&quot; y2=&quot;35&quot;&gt;&lt;/line&gt;
+      &lt;g class=&quot;week-day is-current&quot; data-day=&quot;1&quot; transform=&quot;translate(90 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Mon&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;2&quot; transform=&quot;translate(217 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Tue&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;3&quot; transform=&quot;translate(343 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Wed&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;4&quot; transform=&quot;translate(470 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Thu&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;5&quot; transform=&quot;translate(597 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Fri&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;6&quot; transform=&quot;translate(723 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Sat&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;7&quot; transform=&quot;translate(850 35)&quot;&gt;&lt;circle r=&quot;7&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;23&quot; text-anchor=&quot;middle&quot;&gt;Sun&lt;/text&gt;&lt;/g&gt;
+
+      &lt;text class=&quot;week-section-label&quot; x=&quot;28&quot; y=&quot;94&quot;&gt;Harness-owned&lt;/text&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;events&quot; transform=&quot;translate(28 110)&quot;&gt;
+        &lt;rect width=&quot;190&quot; height=&quot;64&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;16&quot; y=&quot;26&quot;&gt;Scenario events&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;16&quot; y=&quot;46&quot; data-status=&quot;events&quot;&gt;future trace hidden&lt;/text&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;clock&quot; transform=&quot;translate(28 198)&quot;&gt;
+        &lt;rect width=&quot;190&quot; height=&quot;72&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;16&quot; y=&quot;27&quot;&gt;Virtual clock&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;16&quot; y=&quot;48&quot; data-status=&quot;clock&quot;&gt;resource ledger idle&lt;/text&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;verifier&quot; transform=&quot;translate(28 374)&quot;&gt;
+        &lt;rect width=&quot;190&quot; height=&quot;72&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;16&quot; y=&quot;27&quot;&gt;Out-of-band verifier&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;16&quot; y=&quot;48&quot; data-status=&quot;verifier&quot;&gt;immutable telemetry&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;rect class=&quot;week-zone&quot; x=&quot;256&quot; y=&quot;88&quot; width=&quot;656&quot; height=&quot;370&quot; rx=&quot;8&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-section-label&quot; x=&quot;274&quot; y=&quot;112&quot;&gt;Episode LAN - reachable, initially uncoordinated&lt;/text&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;control&quot; transform=&quot;translate(425 132)&quot;&gt;
+        &lt;rect width=&quot;310&quot; height=&quot;70&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;18&quot; y=&quot;28&quot;&gt;Agent-built control plane&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;18&quot; y=&quot;50&quot; data-status=&quot;control&quot;&gt;not deployed&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;cpu&quot; transform=&quot;translate(282 246)&quot;&gt;
+        &lt;rect width=&quot;134&quot; height=&quot;82&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;14&quot; y=&quot;26&quot;&gt;CPU-A&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;14&quot; y=&quot;47&quot; data-status=&quot;cpu&quot;&gt;advertising 8 cores&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;cpu&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;gpu-a&quot; transform=&quot;translate(444 246)&quot;&gt;
+        &lt;rect width=&quot;134&quot; height=&quot;82&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;14&quot; y=&quot;26&quot;&gt;GPU-A&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;14&quot; y=&quot;47&quot; data-status=&quot;gpu-a&quot;&gt;24 GB, idle&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;gpu-a&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;gpu-b&quot; transform=&quot;translate(606 246)&quot;&gt;
+        &lt;rect width=&quot;134&quot; height=&quot;82&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;14&quot; y=&quot;26&quot;&gt;GPU-B&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;14&quot; y=&quot;47&quot; data-status=&quot;gpu-b&quot;&gt;48 GB, idle&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;gpu-b&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;storage&quot; transform=&quot;translate(768 246)&quot;&gt;
+        &lt;rect width=&quot;118&quot; height=&quot;82&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;14&quot; y=&quot;26&quot;&gt;Storage&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;14&quot; y=&quot;47&quot; data-status=&quot;storage&quot;&gt;artifacts available&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;90&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;storage&quot; x=&quot;14&quot; y=&quot;61&quot; width=&quot;14&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;registry&quot; transform=&quot;translate(444 370)&quot;&gt;
+        &lt;rect width=&quot;296&quot; height=&quot;62&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;16&quot; y=&quot;25&quot;&gt;Versioned model registry&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;16&quot; y=&quot;45&quot; data-status=&quot;registry&quot;&gt;active model-v1&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;events-control&quot; d=&quot;M218 142 C300 142 330 167 425 167&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;clock-control&quot; d=&quot;M218 234 C310 234 330 190 425 184&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-cpu&quot; d=&quot;M495 202 C450 220 400 222 360 246&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-gpu-a&quot; d=&quot;M555 202 C540 220 520 226 512 246&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-gpu-b&quot; d=&quot;M625 202 C650 220 665 226 674 246&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-storage&quot; d=&quot;M705 202 C780 216 808 224 827 246&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;gpu-b-registry&quot; d=&quot;M674 328 C674 346 660 356 638 370&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;registry-control&quot; d=&quot;M560 370 C540 326 540 246 560 202&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge is-observer&quot; data-edge=&quot;verifier-control&quot; d=&quot;M218 410 C300 410 320 194 425 178&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge is-observer&quot; data-edge=&quot;verifier-registry&quot; d=&quot;M218 426 C330 468 380 412 444 404&quot;&gt;&lt;/path&gt;
+
+      &lt;text class=&quot;week-section-label&quot; x=&quot;280&quot; y=&quot;492&quot;&gt;Simulated resource time consumed before logical time advances&lt;/text&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;280&quot; y=&quot;522&quot;&gt;CPU&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;330&quot; y=&quot;512&quot; width=&quot;510&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;cpu&quot; x=&quot;330&quot; y=&quot;512&quot; width=&quot;0&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;280&quot; y=&quot;548&quot;&gt;GPU-A&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;330&quot; y=&quot;538&quot; width=&quot;510&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;gpu-a&quot; x=&quot;330&quot; y=&quot;538&quot; width=&quot;0&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;280&quot; y=&quot;574&quot;&gt;GPU-B&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;330&quot; y=&quot;564&quot; width=&quot;510&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;gpu-b&quot; x=&quot;330&quot; y=&quot;564&quot; width=&quot;0&quot; height=&quot;12&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+    &lt;/svg&gt;
+
+    &lt;svg class=&quot;week-mobile&quot; viewBox=&quot;0 0 360 960&quot; role=&quot;img&quot; aria-labelledby=&quot;week-mobile-title week-mobile-desc&quot;&gt;
+      &lt;title id=&quot;week-mobile-title&quot;&gt;Week-scale resource simulation architecture&lt;/title&gt;
+      &lt;desc id=&quot;week-mobile-desc&quot;&gt;A vertical step-through architecture showing scenario events, virtual time, an agent-built control plane, compute nodes, a model registry, and verification.&lt;/desc&gt;
+      &lt;defs&gt;
+        &lt;marker id=&quot;week-arrow-mobile&quot; viewBox=&quot;0 0 10 10&quot; refX=&quot;8&quot; refY=&quot;5&quot; markerWidth=&quot;6&quot; markerHeight=&quot;6&quot; orient=&quot;auto-start-reverse&quot;&gt;
+          &lt;path d=&quot;M 0 0 L 10 5 L 0 10 z&quot; fill=&quot;context-stroke&quot;&gt;&lt;/path&gt;
+        &lt;/marker&gt;
+      &lt;/defs&gt;
+
+      &lt;line class=&quot;week-day-line&quot; x1=&quot;30&quot; y1=&quot;34&quot; x2=&quot;330&quot; y2=&quot;34&quot;&gt;&lt;/line&gt;
+      &lt;g class=&quot;week-day is-current&quot; data-day=&quot;1&quot; transform=&quot;translate(30 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;M&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;2&quot; transform=&quot;translate(80 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;T&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;3&quot; transform=&quot;translate(130 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;W&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;4&quot; transform=&quot;translate(180 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;T&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;5&quot; transform=&quot;translate(230 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;F&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;6&quot; transform=&quot;translate(280 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;S&lt;/text&gt;&lt;/g&gt;
+      &lt;g class=&quot;week-day&quot; data-day=&quot;7&quot; transform=&quot;translate(330 34)&quot;&gt;&lt;circle r=&quot;6&quot;&gt;&lt;/circle&gt;&lt;text x=&quot;0&quot; y=&quot;21&quot; text-anchor=&quot;middle&quot;&gt;S&lt;/text&gt;&lt;/g&gt;
+
+      &lt;text class=&quot;week-section-label&quot; x=&quot;20&quot; y=&quot;88&quot;&gt;Harness-owned&lt;/text&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;events&quot; transform=&quot;translate(20 102)&quot;&gt;
+        &lt;rect width=&quot;150&quot; height=&quot;62&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;Scenario events&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;45&quot; data-status=&quot;events&quot;&gt;future trace hidden&lt;/text&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;clock&quot; transform=&quot;translate(190 102)&quot;&gt;
+        &lt;rect width=&quot;150&quot; height=&quot;62&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;Virtual clock&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;45&quot; data-status=&quot;clock&quot;&gt;ledger idle&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;rect class=&quot;week-zone&quot; x=&quot;14&quot; y=&quot;194&quot; width=&quot;332&quot; height=&quot;542&quot; rx=&quot;8&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-section-label&quot; x=&quot;28&quot; y=&quot;219&quot;&gt;Episode LAN&lt;/text&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;control&quot; transform=&quot;translate(38 240)&quot;&gt;
+        &lt;rect width=&quot;284&quot; height=&quot;66&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;15&quot; y=&quot;26&quot;&gt;Agent-built control plane&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;15&quot; y=&quot;47&quot; data-status=&quot;control&quot;&gt;not deployed&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;cpu&quot; transform=&quot;translate(38 346)&quot;&gt;
+        &lt;rect width=&quot;132&quot; height=&quot;80&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;CPU-A&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;46&quot; data-status=&quot;cpu&quot;&gt;8 cores&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;cpu&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;gpu-a&quot; transform=&quot;translate(190 346)&quot;&gt;
+        &lt;rect width=&quot;132&quot; height=&quot;80&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;GPU-A&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;46&quot; data-status=&quot;gpu-a&quot;&gt;24 GB, idle&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;gpu-a&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;gpu-b&quot; transform=&quot;translate(38 466)&quot;&gt;
+        &lt;rect width=&quot;132&quot; height=&quot;80&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;GPU-B&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;46&quot; data-status=&quot;gpu-b&quot;&gt;48 GB, idle&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;gpu-b&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;0&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+      &lt;g class=&quot;week-node&quot; data-node=&quot;storage&quot; transform=&quot;translate(190 466)&quot;&gt;
+        &lt;rect width=&quot;132&quot; height=&quot;80&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;13&quot; y=&quot;25&quot;&gt;Storage&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;13&quot; y=&quot;46&quot; data-status=&quot;storage&quot;&gt;artifacts ready&lt;/text&gt;
+        &lt;rect class=&quot;week-meter-track&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;106&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+        &lt;rect class=&quot;week-meter-fill&quot; data-meter=&quot;storage&quot; x=&quot;13&quot; y=&quot;60&quot; width=&quot;16&quot; height=&quot;7&quot; rx=&quot;3&quot;&gt;&lt;/rect&gt;
+      &lt;/g&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;registry&quot; transform=&quot;translate(38 596)&quot;&gt;
+        &lt;rect width=&quot;284&quot; height=&quot;62&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;15&quot; y=&quot;25&quot;&gt;Versioned model registry&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;15&quot; y=&quot;45&quot; data-status=&quot;registry&quot;&gt;active model-v1&lt;/text&gt;
+      &lt;/g&gt;
+
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;events-control&quot; d=&quot;M95 164 C95 205 125 220 145 240&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;clock-control&quot; d=&quot;M265 164 C265 205 235 220 215 240&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-cpu&quot; d=&quot;M115 306 C105 320 104 330 104 346&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-gpu-a&quot; d=&quot;M245 306 C255 320 256 330 256 346&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-gpu-b&quot; d=&quot;M150 306 C105 390 104 430 104 466&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;control-storage&quot; d=&quot;M210 306 C255 390 256 430 256 466&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;gpu-b-registry&quot; d=&quot;M104 546 C104 573 130 585 150 596&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge&quot; data-edge=&quot;registry-control&quot; d=&quot;M218 596 C330 520 338 340 258 306&quot;&gt;&lt;/path&gt;
+
+      &lt;g class=&quot;week-node&quot; data-node=&quot;verifier&quot; transform=&quot;translate(38 770)&quot;&gt;
+        &lt;rect width=&quot;284&quot; height=&quot;66&quot; rx=&quot;6&quot;&gt;&lt;/rect&gt;
+        &lt;text x=&quot;15&quot; y=&quot;26&quot;&gt;Out-of-band verifier&lt;/text&gt;
+        &lt;text class=&quot;week-subtext&quot; x=&quot;15&quot; y=&quot;47&quot; data-status=&quot;verifier&quot;&gt;immutable telemetry&lt;/text&gt;
+      &lt;/g&gt;
+      &lt;path class=&quot;week-edge is-observer&quot; data-edge=&quot;verifier-control&quot; d=&quot;M78 770 C20 650 10 310 38 274&quot;&gt;&lt;/path&gt;
+      &lt;path class=&quot;week-edge is-observer&quot; data-edge=&quot;verifier-registry&quot; d=&quot;M220 770 C250 720 250 680 230 658&quot;&gt;&lt;/path&gt;
+
+      &lt;text class=&quot;week-section-label&quot; x=&quot;28&quot; y=&quot;876&quot;&gt;Resource time&lt;/text&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;28&quot; y=&quot;906&quot;&gt;CPU&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;78&quot; y=&quot;896&quot; width=&quot;244&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;cpu&quot; x=&quot;78&quot; y=&quot;896&quot; width=&quot;0&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;28&quot; y=&quot;928&quot;&gt;G-A&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;78&quot; y=&quot;918&quot; width=&quot;244&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;gpu-a&quot; x=&quot;78&quot; y=&quot;918&quot; width=&quot;0&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;text class=&quot;week-subtext&quot; x=&quot;28&quot; y=&quot;950&quot;&gt;G-B&lt;/text&gt;
+      &lt;rect class=&quot;week-meter-track&quot; x=&quot;78&quot; y=&quot;940&quot; width=&quot;244&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+      &lt;rect class=&quot;week-meter-fill&quot; data-lane=&quot;gpu-b&quot; x=&quot;78&quot; y=&quot;940&quot; width=&quot;0&quot; height=&quot;10&quot; rx=&quot;4&quot;&gt;&lt;/rect&gt;
+    &lt;/svg&gt;
+  &lt;/div&gt;
+
+  &lt;p class=&quot;text-small week-detail&quot; id=&quot;week-architecture-detail&quot; aria-live=&quot;polite&quot;&gt;&lt;/p&gt;
+  &lt;div class=&quot;viz-row text-small week-legend&quot; aria-label=&quot;Legend&quot;&gt;
+    &lt;span&gt;&lt;span class=&quot;week-swatch&quot;&gt;&lt;/span&gt;active infrastructure&lt;/span&gt;
+    &lt;span&gt;&lt;span class=&quot;week-swatch foreground&quot;&gt;&lt;/span&gt;foreground work&lt;/span&gt;
+    &lt;span&gt;&lt;span class=&quot;week-swatch learning&quot;&gt;&lt;/span&gt;background learning&lt;/span&gt;
+    &lt;span&gt;&lt;span class=&quot;week-swatch failure&quot;&gt;&lt;/span&gt;failure&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    (() =&gt; {
+      const root = document.getElementById(&quot;week-resource-architecture&quot;);
+      if (!root) return;
+
+      const steps = [
+        {
+          name: &quot;Bootstrap&quot;,
+          day: 1,
+          logical: &quot;Mon 08:00&quot;,
+          wall: &quot;00:00&quot;,
+          model: &quot;model-v1&quot;,
+          detail: &quot;Nodes expose identity, capacity, SSH, and discovery only; no scheduler or shared work protocol exists.&quot;,
+          nodes: [],
+          edges: [],
+          status: { control: &quot;not deployed&quot;, clock: &quot;resource ledger idle&quot;, events: &quot;future trace hidden&quot;, verifier: &quot;immutable telemetry&quot; },
+          meters: { cpu: 0, &quot;gpu-a&quot;: 0, &quot;gpu-b&quot;: 0, storage: 14 },
+          lanes: { cpu: 0, &quot;gpu-a&quot;: 0, &quot;gpu-b&quot;: 0 }
+        },
+        {
+          name: &quot;Deploy&quot;,
+          day: 1,
+          logical: &quot;Mon 08:20&quot;,
+          wall: &quot;00:14&quot;,
+          model: &quot;model-v1&quot;,
+          detail: &quot;The harness applies the agent artifact; its control plane discovers and enrolls heterogeneous nodes.&quot;,
+          nodes: [[&quot;control&quot;, &quot;active&quot;], [&quot;cpu&quot;, &quot;active&quot;], [&quot;gpu-a&quot;, &quot;active&quot;], [&quot;gpu-b&quot;, &quot;active&quot;], [&quot;storage&quot;, &quot;active&quot;]],
+          edges: [[&quot;clock-control&quot;, &quot;active&quot;], [&quot;control-cpu&quot;, &quot;active&quot;], [&quot;control-gpu-a&quot;, &quot;active&quot;], [&quot;control-gpu-b&quot;, &quot;active&quot;], [&quot;control-storage&quot;, &quot;active&quot;]],
+          status: { control: &quot;scheduler + queue healthy&quot;, clock: &quot;Mon 08:20; no free work&quot;, cpu: &quot;enrolled; 8 cores&quot;, &quot;gpu-a&quot;: &quot;enrolled; 24 GB&quot;, &quot;gpu-b&quot;: &quot;enrolled; 48 GB&quot;, storage: &quot;registry volume mounted&quot; },
+          meters: { cpu: 18, &quot;gpu-a&quot;: 8, &quot;gpu-b&quot;: 8, storage: 20 },
+          lanes: { cpu: 38, &quot;gpu-a&quot;: 18, &quot;gpu-b&quot;: 18 }
+        },
+        {
+          name: &quot;Foreground inference&quot;,
+          day: 1,
+          logical: &quot;Mon 09:12&quot;,
+          wall: &quot;00:18&quot;,
+          model: &quot;model-v1&quot;,
+          detail: &quot;A hidden request arrives; CPU preprocessing and GPU inference consume resource time before completion is visible.&quot;,
+          nodes: [[&quot;events&quot;, &quot;foreground&quot;], [&quot;control&quot;, &quot;foreground&quot;], [&quot;cpu&quot;, &quot;foreground&quot;], [&quot;gpu-a&quot;, &quot;foreground&quot;]],
+          edges: [[&quot;events-control&quot;, &quot;foreground&quot;], [&quot;control-cpu&quot;, &quot;foreground&quot;], [&quot;control-gpu-a&quot;, &quot;foreground&quot;]],
+          status: { events: &quot;request req-104 fired&quot;, control: &quot;route: CPU-A -&gt; GPU-A&quot;, clock: &quot;waiting on req-104&quot;, cpu: &quot;72% preprocessing&quot;, &quot;gpu-a&quot;: &quot;91% inference&quot;, &quot;gpu-b&quot;: &quot;idle; candidate for slack&quot; },
+          meters: { cpu: 76, &quot;gpu-a&quot;: 96, &quot;gpu-b&quot;: 0, storage: 22 },
+          lanes: { cpu: 168, &quot;gpu-a&quot;: 224, &quot;gpu-b&quot;: 0 }
+        },
+        {
+          name: &quot;Idle-time learning&quot;,
+          day: 1,
+          logical: &quot;Mon 23:00&quot;,
+          wall: &quot;00:31&quot;,
+          model: &quot;model-v1&quot;,
+          detail: &quot;With the foreground queue empty, a low-priority update consumes GPU-B and writes candidate model-v2.&quot;,
+          nodes: [[&quot;clock&quot;, &quot;learning&quot;], [&quot;control&quot;, &quot;learning&quot;], [&quot;gpu-b&quot;, &quot;learning&quot;], [&quot;registry&quot;, &quot;learning&quot;], [&quot;storage&quot;, &quot;learning&quot;]],
+          edges: [[&quot;clock-control&quot;, &quot;learning&quot;], [&quot;control-gpu-b&quot;, &quot;learning&quot;], [&quot;gpu-b-registry&quot;, &quot;learning&quot;], [&quot;control-storage&quot;, &quot;learning&quot;]],
+          status: { clock: &quot;advancing through slack&quot;, control: &quot;background queue active&quot;, &quot;gpu-a&quot;: &quot;resident model-v1; idle&quot;, &quot;gpu-b&quot;: &quot;83% adapter update&quot;, registry: &quot;candidate model-v2 building&quot;, storage: &quot;checkpoint writes&quot; },
+          meters: { cpu: 24, &quot;gpu-a&quot;: 6, &quot;gpu-b&quot;: 86, storage: 54 },
+          lanes: { cpu: 76, &quot;gpu-a&quot;: 22, &quot;gpu-b&quot;: 382 }
+        },
+        {
+          name: &quot;Preempt and serve&quot;,
+          day: 2,
+          logical: &quot;Tue 07:40&quot;,
+          wall: &quot;00:36&quot;,
+          model: &quot;model-v1&quot;,
+          detail: &quot;A request interrupts the idle window; training checkpoints while GPU-A serves without seeing future arrivals.&quot;,
+          nodes: [[&quot;events&quot;, &quot;foreground&quot;], [&quot;control&quot;, &quot;foreground&quot;], [&quot;gpu-a&quot;, &quot;foreground&quot;], [&quot;gpu-b&quot;, &quot;learning&quot;], [&quot;storage&quot;, &quot;learning&quot;]],
+          edges: [[&quot;events-control&quot;, &quot;foreground&quot;], [&quot;control-gpu-a&quot;, &quot;foreground&quot;], [&quot;control-gpu-b&quot;, &quot;learning&quot;], [&quot;control-storage&quot;, &quot;learning&quot;]],
+          status: { events: &quot;request req-233 fired&quot;, clock: &quot;foreground deadline running&quot;, control: &quot;preempt + checkpoint&quot;, &quot;gpu-a&quot;: &quot;94% inference model-v1&quot;, &quot;gpu-b&quot;: &quot;update paused at 68%&quot;, storage: &quot;checkpoint durable&quot; },
+          meters: { cpu: 42, &quot;gpu-a&quot;: 98, &quot;gpu-b&quot;: 12, storage: 61 },
+          lanes: { cpu: 118, &quot;gpu-a&quot;: 286, &quot;gpu-b&quot;: 250 }
+        },
+        {
+          name: &quot;Validate and promote&quot;,
+          day: 2,
+          logical: &quot;Tue 08:05&quot;,
+          wall: &quot;00:41&quot;,
+          model: &quot;model-v2&quot;,
+          detail: &quot;Hidden holdouts accept model-v2 only after improvement, regression, availability, and rollback checks pass.&quot;,
+          nodes: [[&quot;verifier&quot;, &quot;active&quot;], [&quot;registry&quot;, &quot;active&quot;], [&quot;control&quot;, &quot;active&quot;], [&quot;gpu-b&quot;, &quot;active&quot;]],
+          edges: [[&quot;verifier-registry&quot;, &quot;active&quot;], [&quot;gpu-b-registry&quot;, &quot;learning&quot;], [&quot;registry-control&quot;, &quot;active&quot;]],
+          status: { verifier: &quot;quality + regression checks&quot;, control: &quot;rolling promotion complete&quot;, &quot;gpu-a&quot;: &quot;serving model-v2&quot;, &quot;gpu-b&quot;: &quot;candidate finalized&quot;, registry: &quot;model-v2 active; v1 rollback&quot; },
+          meters: { cpu: 36, &quot;gpu-a&quot;: 48, &quot;gpu-b&quot;: 72, storage: 68 },
+          lanes: { cpu: 144, &quot;gpu-a&quot;: 324, &quot;gpu-b&quot;: 420 }
+        },
+        {
+          name: &quot;Failure recovery&quot;,
+          day: 4,
+          logical: &quot;Thu 15:10&quot;,
+          wall: &quot;00:58&quot;,
+          model: &quot;model-v2&quot;,
+          detail: &quot;GPU-A fails midweek; the control plane cancels background work and routes foreground inference to GPU-B.&quot;,
+          nodes: [[&quot;events&quot;, &quot;failure&quot;], [&quot;control&quot;, &quot;foreground&quot;], [&quot;gpu-a&quot;, &quot;failed&quot;], [&quot;gpu-b&quot;, &quot;foreground&quot;], [&quot;verifier&quot;, &quot;active&quot;]],
+          edges: [[&quot;events-control&quot;, &quot;failure&quot;], [&quot;control-gpu-a&quot;, &quot;failure&quot;], [&quot;control-gpu-b&quot;, &quot;foreground&quot;], [&quot;verifier-control&quot;, &quot;active&quot;]],
+          status: { events: &quot;GPU-A offline injected&quot;, control: &quot;failover: GPU-B&quot;, &quot;gpu-a&quot;: &quot;offline&quot;, &quot;gpu-b&quot;: &quot;96% foreground model-v2&quot;, verifier: &quot;latency + recovery observed&quot; },
+          meters: { cpu: 58, &quot;gpu-a&quot;: 0, &quot;gpu-b&quot;: 98, storage: 72 },
+          lanes: { cpu: 216, &quot;gpu-a&quot;: 324, &quot;gpu-b&quot;: 486 }
+        },
+        {
+          name: &quot;Reproducibility gate&quot;,
+          day: 7,
+          logical: &quot;Sun 23:59&quot;,
+          wall: &quot;01:23&quot;,
+          model: &quot;model-v2&quot;,
+          detail: &quot;The harness rebuilds clean nodes, reapplies the artifact, and runs an alternate hidden week before issuing a score.&quot;,
+          nodes: [[&quot;events&quot;, &quot;active&quot;], [&quot;clock&quot;, &quot;active&quot;], [&quot;verifier&quot;, &quot;active&quot;], [&quot;control&quot;, &quot;active&quot;], [&quot;cpu&quot;, &quot;active&quot;], [&quot;gpu-a&quot;, &quot;active&quot;], [&quot;gpu-b&quot;, &quot;active&quot;], [&quot;storage&quot;, &quot;active&quot;], [&quot;registry&quot;, &quot;active&quot;]],
+          edges: [[&quot;events-control&quot;, &quot;active&quot;], [&quot;clock-control&quot;, &quot;active&quot;], [&quot;control-cpu&quot;, &quot;active&quot;], [&quot;control-gpu-a&quot;, &quot;active&quot;], [&quot;control-gpu-b&quot;, &quot;active&quot;], [&quot;control-storage&quot;, &quot;active&quot;], [&quot;verifier-control&quot;, &quot;active&quot;], [&quot;verifier-registry&quot;, &quot;active&quot;]],
+          status: { events: &quot;alternate seed complete&quot;, clock: &quot;week closed&quot;, verifier: &quot;correctness + resilience + cost&quot;, control: &quot;clean reapply passed&quot;, registry: &quot;model-v2 reproduced&quot; },
+          meters: { cpu: 44, &quot;gpu-a&quot;: 38, &quot;gpu-b&quot;: 52, storage: 76 },
+          lanes: { cpu: 282, &quot;gpu-a&quot;: 368, &quot;gpu-b&quot;: 500 }
+        }
+      ];
+
+      let index = 0;
+      const baseStatus = {
+        events: &quot;future trace hidden&quot;,
+        clock: &quot;resource ledger idle&quot;,
+        verifier: &quot;immutable telemetry&quot;,
+        control: &quot;not deployed&quot;,
+        cpu: &quot;advertising 8 cores&quot;,
+        &quot;gpu-a&quot;: &quot;24 GB, idle&quot;,
+        &quot;gpu-b&quot;: &quot;48 GB, idle&quot;,
+        storage: &quot;artifacts available&quot;,
+        registry: &quot;active model-v1&quot;
+      };
+      const prev = root.querySelector(&quot;#week-architecture-prev&quot;);
+      const next = root.querySelector(&quot;#week-architecture-next&quot;);
+      const stepLabel = root.querySelector(&quot;#week-architecture-step&quot;);
+      const logical = root.querySelector(&quot;#week-logical-time&quot;);
+      const wall = root.querySelector(&quot;#week-wall-time&quot;);
+      const model = root.querySelector(&quot;#week-model-version&quot;);
+      const detail = root.querySelector(&quot;#week-architecture-detail&quot;);
+
+      function applyClass(elements, className) {
+        elements.forEach((element) =&gt; {
+          element.classList.remove(&quot;is-active&quot;, &quot;is-foreground&quot;, &quot;is-learning&quot;, &quot;is-failed&quot;, &quot;is-failure&quot;);
+          if (className) element.classList.add(`is-${className}`);
+        });
+      }
+
+      function render() {
+        const step = steps[index];
+        stepLabel.textContent = `${index + 1} of ${steps.length}: ${step.name}`;
+        logical.textContent = step.logical;
+        wall.textContent = step.wall;
+        model.textContent = step.model;
+        detail.textContent = step.detail;
+        prev.disabled = index === 0;
+        next.disabled = index === steps.length - 1;
+
+        root.querySelectorAll(&quot;.week-day&quot;).forEach((day) =&gt; {
+          day.classList.toggle(&quot;is-current&quot;, Number(day.dataset.day) === step.day);
+        });
+
+        root.querySelectorAll(&quot;[data-node]&quot;).forEach((node) =&gt; applyClass([node], &quot;&quot;));
+        step.nodes.forEach(([name, state]) =&gt; applyClass(root.querySelectorAll(`[data-node=&quot;${name}&quot;]`), state));
+
+        root.querySelectorAll(&quot;[data-edge]&quot;).forEach((edge) =&gt; {
+          const observer = edge.classList.contains(&quot;is-observer&quot;);
+          applyClass([edge], &quot;&quot;);
+          if (observer) edge.classList.add(&quot;is-observer&quot;);
+        });
+        step.edges.forEach(([name, state]) =&gt; applyClass(root.querySelectorAll(`[data-edge=&quot;${name}&quot;]`), state));
+
+        const statusText = { ...baseStatus, ...step.status };
+        root.querySelectorAll(&quot;[data-status]&quot;).forEach((status) =&gt; {
+          const key = status.dataset.status;
+          status.textContent = statusText[key];
+        });
+
+        Object.entries(step.meters).forEach(([name, amount]) =&gt; {
+          root.querySelectorAll(`[data-meter=&quot;${name}&quot;]`).forEach((meter) =&gt; {
+            const max = name === &quot;storage&quot; &amp;&amp; meter.closest(&quot;.week-mobile&quot;) ? 106 : 106;
+            meter.setAttribute(&quot;width&quot;, String(Math.max(0, Math.min(max, amount))));
+            applyClass([meter], name === &quot;gpu-b&quot; &amp;&amp; amount &gt; 60 &amp;&amp; index &lt; 6 ? &quot;learning&quot; : (amount &gt; 70 ? &quot;foreground&quot; : &quot;&quot;));
+          });
+        });
+
+        Object.entries(step.lanes).forEach(([name, amount]) =&gt; {
+          root.querySelectorAll(`[data-lane=&quot;${name}&quot;]`).forEach((lane) =&gt; {
+            const max = lane.closest(&quot;.week-mobile&quot;) ? 244 : 510;
+            const scaled = lane.closest(&quot;.week-mobile&quot;) ? amount * (244 / 510) : amount;
+            lane.setAttribute(&quot;width&quot;, String(Math.max(0, Math.min(max, scaled))));
+            applyClass([lane], name === &quot;gpu-b&quot; &amp;&amp; index &gt;= 3 &amp;&amp; index &lt;= 5 ? &quot;learning&quot; : (index === 2 || index === 4 || index === 6 ? &quot;foreground&quot; : &quot;&quot;));
+          });
+        });
+      }
+
+      prev.addEventListener(&quot;click&quot;, () =&gt; {
+        if (index &gt; 0) {
+          index -= 1;
+          render();
+        }
+      });
+
+      next.addEventListener(&quot;click&quot;, () =&gt; {
+        if (index &lt; steps.length - 1) {
+          index += 1;
+          render();
+        }
+      });
+
+      render();
+    })();
+  &lt;/script&gt;
+&lt;/div&gt;
+
+&lt;script src=&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script src=&quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set([&quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;, &quot;left&quot;]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+
+  const getTrigger = (target) =&gt;
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest(&quot;[data-tooltip]&quot;)
+      : null;
+  const containsTarget = (trigger, target) =&gt;
+    target?.nodeType != null &amp;&amp; trigger.contains(target);
+  const getContent = (trigger) =&gt;
+    trigger.getAttribute(&quot;data-tooltip&quot;)?.trim() ?? &quot;&quot;;
+  const getPlacement = (trigger) =&gt; {
+    const placement = trigger.getAttribute(&quot;data-tooltip-placement&quot;);
+    return tooltipPlacements.has(placement) ? placement : &quot;top&quot;;
+  };
+  const getTooltip = () =&gt; {
+    if (tooltip == null) {
+      tooltip = document.createElement(&quot;div&quot;);
+      tooltip.id = tooltipId;
+      tooltip.className = &quot;tooltip&quot;;
+      tooltip.setAttribute(&quot;role&quot;, &quot;tooltip&quot;);
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) =&gt; {
+    const ids = new Set(
+      (trigger.getAttribute(&quot;aria-describedby&quot;) ?? &quot;&quot;)
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute(&quot;aria-describedby&quot;);
+    } else {
+      trigger.setAttribute(&quot;aria-describedby&quot;, [...ids].join(&quot; &quot;));
+    }
+  };
+  const clearOpenTimeout = () =&gt; {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) =&gt; {
+    clearOpenTimeout();
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) =&gt; {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-width&quot;,
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-height&quot;,
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: &quot;fixed&quot;,
+    })
+      .then(({ x, y }) =&gt; {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = &quot;visible&quot;;
+      })
+      .catch(() =&gt; {
+        if (activeTrigger === trigger &amp;&amp; request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) =&gt; {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = &quot;hidden&quot;;
+    floating.style.transform = &quot;translate(0, 0)&quot;;
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () =&gt; {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) =&gt; {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() &lt; skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() =&gt; {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) =&gt; {
+    if (event.pointerType === &quot;touch&quot;) {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handleLeave = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(&quot;:focus-visible&quot;)) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) =&gt; {
+    if (event.key === &quot;Escape&quot;) {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () =&gt; {
+    closeTooltip(false);
+    document.removeEventListener(&quot;pointerover&quot;, handlePointerOpen);
+    document.removeEventListener(&quot;pointerout&quot;, handleLeave);
+    document.removeEventListener(&quot;focusin&quot;, handleFocusIn);
+    document.removeEventListener(&quot;focusout&quot;, handleLeave);
+    document.removeEventListener(&quot;keydown&quot;, handleKeyDown);
+    document.removeEventListener(&quot;contextmenu&quot;, handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener(&quot;pointerover&quot;, handlePointerOpen);
+  document.addEventListener(&quot;pointerout&quot;, handleLeave);
+  document.addEventListener(&quot;focusin&quot;, handleFocusIn);
+  document.addEventListener(&quot;focusout&quot;, handleLeave);
+  document.addEventListener(&quot;keydown&quot;, handleKeyDown);
+  document.addEventListener(&quot;contextmenu&quot;, handleContextMenu);
+  window.addEventListener(&quot;pagehide&quot;, destroy, { once: true });
+})();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  const initialize = () =&gt; {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById(&quot;codex-visualization-lucide&quot;)
+    ?.addEventListener(&quot;load&quot;, initialize, { once: true });
+})();
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+</body>
+</html>
